@@ -1,0 +1,80 @@
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #080b16;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+.navbar {
+  height: 80px;
+  padding: 0 7%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #101525;
+}
+
+.navbar h2 {
+  color: #e50945;
+}
+
+.navbar h2 span {
+  color: white;
+}
+
+.navbar a {
+  color: white;
+  text-decoration: none;
+  margin: 0 15px;
+}
+
+.navbar button,
+.explore {
+  background: #e50945;
+  border: none;
+  padding: 13px 25px;
+  border-radius: 6px;
+  color: white;
+  cursor: pointer;
+}
+
+.hero {
+  min-height: 85vh;
+  padding: 140px 10%;
+  background:
+    linear-gradient(90deg, #080b16, #080b16cc),
+    radial-gradient(circle at 80% 40%, #70204d, #080b16 65%);
+}
+
+.tagline {
+  color: #ff477e;
+  letter-spacing: 4px;
+}
+
+.hero h1 {
+  font-size: 58px;
+  margin: 25px 0;
+}
+
+.hero h1 span {
+  color: #ff477e;
+}
+
+.hero p {
+  line-height: 1.8;
+}
+
+.explore {
+  margin-top: 30px;
+}
+
+.status {
+  margin-top: 35px;
+  color: #5be6a5;
+}
