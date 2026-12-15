@@ -1,0 +1,89 @@
+import "./Navbar.css";
+import { useState } from "react";
+import {
+  Home,
+  Film,
+  Tv,
+  Clapperboard,
+  Search,
+  User,
+  LogOut,
+  Menu,
+  X
+} from "lucide-react";
+
+function Navbar({ user, onLogout, onNavigate }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const navItems = [
+    { name: "Home", icon: Home },
+    { name: "Movies", icon: Film },
+    { name: "Web Series", icon: Tv },
+    { name: "Reels", icon: Clapperboard }
+  ];
+
+  return (
+    <nav className="ott-navbar">
+      <div className="nav-brand">
+        <h2>
+          ECHOES <span>OF THE NET</span>
+        </h2>
+      </div>
+
+      <button
+        className="mobile-menu-btn"
+        onClick={() => setMenuOpen(!menuOpen)}
+        aria-label="Toggle navigation"
+      >
+        {menuOpen ? <X /> : <Menu />}
+      </button>
+
+      <div className={`nav-links ${menuOpen ? "open" : ""}`}>
+        {navItems.map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <button
+              key={item.name}
+              className={`nav-link ${
+                item.name === "Home" ? "active" : ""
+              }`}
+              onClick={() => {
+                onNavigate?.(item.name);
+                setMenuOpen(false);
+              }}
+            >
+              <Icon size={17} />
+              <span>{item.name}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="nav-actions">
+        <button
+          className="nav-icon-btn"
+          aria-label="Search"
+          onClick={() => onNavigate?.("Search")}
+        >
+          <Search size={20} />
+        </button>
+
+        <div className="nav-user">
+          <User size={18} />
+          <span>{user?.username || "Viewer"}</span>
+        </div>
+
+        <button
+          className="logout-btn"
+          onClick={onLogout}
+        >
+          <LogOut size={17} />
+          <span>Logout</span>
+        </button>
+      </div>
+    </nav>
+  );
+}
+
+export default Navbar;
