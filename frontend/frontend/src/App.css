@@ -1,80 +1,107 @@
 
 * {
-  margin: 0;
-  padding: 0;
   box-sizing: border-box;
 }
 
 body {
+  margin: 0;
+  font-family: Arial, sans-serif;
   background: #080b16;
   color: white;
-  font-family: Arial, sans-serif;
 }
 
-.navbar {
-  height: 80px;
-  padding: 0 7%;
+.auth-page {
+  min-height: 100vh;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  background: #101525;
-}
-
-.navbar h2 {
-  color: #e50945;
-}
-
-.navbar h2 span {
-  color: white;
-}
-
-.navbar a {
-  color: white;
-  text-decoration: none;
-  margin: 0 15px;
-}
-
-.navbar button,
-.explore {
-  background: #e50945;
-  border: none;
-  padding: 13px 25px;
-  border-radius: 6px;
-  color: white;
-  cursor: pointer;
-}
-
-.hero {
-  min-height: 85vh;
-  padding: 140px 10%;
+  justify-content: center;
+  padding: 20px;
   background:
-    linear-gradient(90deg, #080b16, #080b16cc),
-    radial-gradient(circle at 80% 40%, #70204d, #080b16 65%);
+    radial-gradient(circle at top, #54204e, transparent 55%),
+    #080b16;
 }
 
-.tagline {
+.auth-card {
+  width: 100%;
+  max-width: 430px;
+  padding: 40px;
+  background: #151a2b;
+  border: 1px solid #343950;
+  border-radius: 18px;
+  text-align: center;
+}
+
+.auth-card h1 {
+  font-size: 26px;
   color: #ff477e;
-  letter-spacing: 4px;
 }
 
-.hero h1 {
-  font-size: 58px;
+.auth-card h1 span {
+  color: white;
+}
+
+.auth-card p {
+  color: #b9bfd0;
+}
+
+.tabs {
+  display: flex;
+  gap: 10px;
   margin: 25px 0;
 }
 
-.hero h1 span {
-  color: #ff477e;
+button {
+  cursor: pointer;
 }
 
-.hero p {
-  line-height: 1.8;
+.tabs button {
+  flex: 1;
+  padding: 12px;
+  background: #292f45;
+  color: white;
+  border: none;
+  border-radius: 7px;
 }
 
-.explore {
-  margin-top: 30px;
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
 }
 
-.status {
-  margin-top: 35px;
-  color: #5be6a5;
+input {
+  width: 100%;
+  padding: 14px;
+  background: #0d1221;
+  border: 1px solid #414961;
+  border-radius: 7px;
+  color: white;
+  outline: none;
+}
+
+.password-field {
+  display: flex;
+  gap: 5px;
+}
+
+.password-field button {
+  background: #343950;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  padding: 10px;
+}
+
+.submit-btn,
+.auth-card > button {
+  padding: 14px;
+  background: #e50945;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  font-weight: bold;
+}
+
+.auth-card > button {
+  margin: 8px;
 }
