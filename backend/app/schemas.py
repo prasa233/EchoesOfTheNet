@@ -35,3 +35,7 @@ class MovieReviewCreate(BaseModel):
 class WatchProgressCreate(BaseModel):
     movie_id: int = Field(gt=0)
     progress_seconds: int = Field(ge=0)
+    
+class EpisodeProgressCreate(BaseModel):
+    episode_id: int = Field(gt=0)
+    progress_seconds: int = Field(ge=0)

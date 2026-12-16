@@ -37,7 +37,13 @@ import {
   deleteWatchHistory,
   getMovieRecommendations,
   getTrendingMovies,
-  getPopularTeluguMovies
+  getPopularTeluguMovies,
+  getWebSeriesDetails,
+  getWebSeriesSeasons,
+  getWebSeriesEpisodes,
+  getEpisodeDetails,
+  saveEpisodeProgress,
+  getEpisodeProgress
 } from "../services/api";
 
 import "./Home.css";
@@ -61,6 +67,8 @@ function getArrayResponse(data) {
     "trending",
     "popular_telugu_movies",
     "popular_telugu",
+    "episodes",
+    "seasons",
     "data"
   ];
 
@@ -199,6 +207,18 @@ function Home({ user, onLogout }) {
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [playerMovie, setPlayerMovie] = useState(null);
 
+  // Phase 6 Web Series state
+  const [selectedSeries, setSelectedSeries] = useState(null);
+  const [seriesSeasons, setSeriesSeasons] = useState([]);
+  const [seriesEpisodes, setSeriesEpisodes] = useState([]);
+  const [selectedSeason, setSelectedSeason] = useState(1);
+  const [seriesLoading, setSeriesLoading] = useState(false);
+  const [episodeLoading, setEpisodeLoading] = useState(false);
+  const [selectedEpisode, setSelectedEpisode] = useState(null);
+  const [playerEpisode, setPlayerEpisode] = useState(null);
+  const [episodeSavedProgress, setEpisodeSavedProgress] = useState(0);
+  const [episodeSaving, setEpisodeSaving] = useState(false);
+
   const [notice, setNotice] = useState("");
   const [apiError, setApiError] = useState("");
 
@@ -245,11 +265,17 @@ function Home({ user, onLogout }) {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyBusy, setHistoryBusy] = useState(false);
 
-  // Video player
+  // Movie player
   const videoRef = useRef(null);
   const lastProgressSaveRef = useRef(0);
   const saveInFlightRef = useRef(false);
   const pendingProgressRef = useRef(null);
+
+  // Episode player
+  const episodeVideoRef = useRef(null);
+  const episodeSaveInFlightRef = useRef(false);
+  const episodePendingProgressRef = useRef(null);
+  const episodeLastSaveRef = useRef(0);
 
   const getAuthToken = () =>
     localStorage.getItem("access_token") ||
@@ -807,7 +833,7 @@ function Home({ user, onLogout }) {
   };
 
   // ==================================================
-  // VIDEO PLAYER AND RESUME PLAYBACK
+  // MOVIE VIDEO PLAYER AND RESUME PLAYBACK
   // ==================================================
 
   const getSavedPosition = (movieId) => {
@@ -962,6 +988,293 @@ function Home({ user, onLogout }) {
 
     setPlayerMovie(null);
     pendingProgressRef.current = null;
+  };
+
+  // ==================================================
+  // PHASE 6 - WEB SERIES DETAILS
+  // ==================================================
+
+  const handleSeriesMoreInfo = async (item) => {
+    if (!item?.id) {
+      setNotice("Web Series ID not found.");
+      return;
+    }
+
+    setSelectedSeries({
+      ...item,
+      contentType: "ORIGINAL SERIES"
+    });
+
+    setSeriesSeasons([]);
+    setSeriesEpisodes([]);
+    setSelectedSeason(1);
+    setSelectedEpisode(null);
+    setSeriesLoading(true);
+    setNotice("");
+
+    try {
+      const [detailsResponse, seasonsResponse] = await Promise.all([
+        getWebSeriesDetails(item.id),
+        getWebSeriesSeasons(item.id)
+      ]);
+
+      const details = detailsResponse || {};
+      const seasons = getArrayResponse(seasonsResponse);
+
+      setSelectedSeries((current) => ({
+        ...current,
+        ...details,
+        contentType: "ORIGINAL SERIES"
+      }));
+
+      setSeriesSeasons(seasons);
+
+      if (seasons.length > 0) {
+        const firstSeason = Number(seasons[0].season_number || 1);
+        setSelectedSeason(firstSeason);
+
+        const episodesResponse = await getWebSeriesEpisodes(
+          item.id,
+          firstSeason
+        );
+
+        setSeriesEpisodes(getArrayResponse(episodesResponse));
+      }
+    } catch (error) {
+      console.error("Web Series details error:", error);
+      setNotice(
+        error.response?.data?.detail ||
+          "Unable to load Web Series details."
+      );
+    } finally {
+      setSeriesLoading(false);
+    }
+  };
+
+  // ==================================================
+  // PHASE 6 - LOAD SEASON EPISODES
+  // ==================================================
+
+  const handleSeasonChange = async (seasonNumber) => {
+    if (!selectedSeries?.id) return;
+
+    setSelectedSeason(Number(seasonNumber));
+    setSeriesEpisodes([]);
+    setSelectedEpisode(null);
+    setEpisodeLoading(true);
+
+    try {
+      const response = await getWebSeriesEpisodes(
+        selectedSeries.id,
+        Number(seasonNumber)
+      );
+
+      setSeriesEpisodes(getArrayResponse(response));
+    } catch (error) {
+      console.error("Season episodes error:", error);
+      setNotice(
+        error.response?.data?.detail ||
+          "Unable to load episodes for this season."
+      );
+    } finally {
+      setEpisodeLoading(false);
+    }
+  };
+
+  // ==================================================
+  // PHASE 6 - EPISODE DETAILS AND PROGRESS
+  // ==================================================
+
+  const handleEpisodeDetails = async (episode) => {
+    if (!episode?.id) {
+      setNotice("Episode ID not found.");
+      return;
+    }
+
+    setEpisodeLoading(true);
+    setSelectedEpisode(null);
+
+    try {
+      const [detailsResponse, progressResponse] = await Promise.all([
+        getEpisodeDetails(episode.id),
+        getEpisodeProgress(episode.id, getAuthToken())
+      ]);
+
+      const details = detailsResponse || {};
+      const progress = progressResponse || {};
+
+      setSelectedEpisode({
+        ...episode,
+        ...details
+      });
+
+      setEpisodeSavedProgress(
+        Number(progress.progress_seconds || 0)
+      );
+    } catch (error) {
+      console.error("Episode details error:", error);
+      setNotice(
+        error.response?.data?.detail ||
+          "Unable to load episode details."
+      );
+    } finally {
+      setEpisodeLoading(false);
+    }
+  };
+
+  // ==================================================
+  // PHASE 6 - SAVE EPISODE PROGRESS
+  // ==================================================
+
+  const saveCurrentEpisodeProgress = async (seconds) => {
+    const token = getAuthToken();
+
+    if (!token || !playerEpisode?.id) return;
+
+    const currentTime = Math.floor(Number(seconds) || 0);
+
+    if (currentTime <= 0) return;
+
+    episodePendingProgressRef.current = currentTime;
+
+    if (episodeSaveInFlightRef.current) return;
+
+    episodeSaveInFlightRef.current = true;
+    setEpisodeSaving(true);
+
+    try {
+      while (episodePendingProgressRef.current !== null) {
+        const position = episodePendingProgressRef.current;
+        episodePendingProgressRef.current = null;
+
+        await saveEpisodeProgress(
+          playerEpisode.id,
+          position,
+          token
+        );
+
+        episodeLastSaveRef.current = position;
+        setEpisodeSavedProgress(position);
+      }
+    } catch (error) {
+      episodePendingProgressRef.current = null;
+      console.error("Episode progress save error:", error);
+    } finally {
+      episodeSaveInFlightRef.current = false;
+      setEpisodeSaving(false);
+    }
+  };
+
+  // ==================================================
+  // PHASE 6 - PLAY EPISODE
+  // ==================================================
+
+  const handlePlayEpisode = async (episode) => {
+    if (!episode?.id) {
+      setNotice("Episode ID not found.");
+      return;
+    }
+
+    setEpisodeLoading(true);
+
+    try {
+      const [detailsResponse, progressResponse] = await Promise.all([
+        getEpisodeDetails(episode.id),
+        getEpisodeProgress(episode.id, getAuthToken())
+      ]);
+
+      const details = detailsResponse || {};
+      const progress = progressResponse || {};
+
+      const fullEpisode = {
+        ...episode,
+        ...details
+      };
+
+      setSelectedEpisode(fullEpisode);
+
+      const savedPosition = Number(progress.progress_seconds || 0);
+
+      setEpisodeSavedProgress(savedPosition);
+      episodeLastSaveRef.current = savedPosition;
+      episodePendingProgressRef.current = null;
+
+      setPlayerEpisode(fullEpisode);
+    } catch (error) {
+      console.error("Play episode error:", error);
+      setNotice(
+        error.response?.data?.detail ||
+          "Unable to open this episode."
+      );
+    } finally {
+      setEpisodeLoading(false);
+    }
+  };
+
+  const handleEpisodeVideoLoaded = () => {
+    const video = episodeVideoRef.current;
+
+    if (!video || !playerEpisode) return;
+
+    const savedPosition = episodeSavedProgress;
+
+    if (
+      savedPosition > 0 &&
+      Number.isFinite(video.duration) &&
+      savedPosition < video.duration - 5
+    ) {
+      video.currentTime = savedPosition;
+    }
+  };
+
+  const handleEpisodeTimeUpdate = () => {
+    const video = episodeVideoRef.current;
+
+    if (!video || !playerEpisode) return;
+
+    const currentTime = Math.floor(video.currentTime);
+
+    if (currentTime - episodeLastSaveRef.current >= 10) {
+      saveCurrentEpisodeProgress(currentTime);
+    }
+  };
+
+  const handleEpisodePause = () => {
+    const video = episodeVideoRef.current;
+
+    if (!video || !playerEpisode) return;
+
+    const currentTime = Math.floor(video.currentTime);
+
+    if (currentTime > 0) {
+      saveCurrentEpisodeProgress(currentTime);
+    }
+  };
+
+  const closeEpisodePlayer = async () => {
+    const video = episodeVideoRef.current;
+
+    if (video && playerEpisode) {
+      const currentTime = Math.floor(video.currentTime);
+
+      if (currentTime > 0) {
+        await saveCurrentEpisodeProgress(currentTime);
+      }
+
+      if (!video.paused) {
+        video.pause();
+      }
+    }
+
+    setPlayerEpisode(null);
+    episodePendingProgressRef.current = null;
+  };
+
+  const closeSeriesDetails = () => {
+    setSelectedSeries(null);
+    setSeriesSeasons([]);
+    setSeriesEpisodes([]);
+    setSelectedEpisode(null);
   };
 
   // ==================================================
@@ -1203,7 +1516,8 @@ function Home({ user, onLogout }) {
               </div>
             )}
 
-            {/* TRENDING MOVIES - PHASE 5 */}
+            {/* TRENDING MOVIES */}
+
             <section className="content-section" id="trending-movies">
               <div className="section-heading">
                 <div>
@@ -1237,7 +1551,8 @@ function Home({ user, onLogout }) {
               )}
             </section>
 
-            {/* POPULAR TELUGU MOVIES - PHASE 5 */}
+            {/* POPULAR TELUGU MOVIES */}
+
             <section className="content-section" id="popular-telugu">
               <div className="section-heading">
                 <div>
@@ -1284,7 +1599,7 @@ function Home({ user, onLogout }) {
               </div>
             )}
 
-            {/* RECOMMENDATIONS - PHASE 5 */}
+            {/* RECOMMENDATIONS */}
 
             <section
               className="content-section recommendations-section"
@@ -1337,9 +1652,7 @@ function Home({ user, onLogout }) {
 
                       <div className="recommendation-reason">
                         <Sparkles size={13} />
-                        <span>
-                          {movie.recommendation_reason}
-                        </span>
+                        <span>{movie.recommendation_reason}</span>
 
                         {movie.average_rating > 0 && (
                           <span>
@@ -1476,7 +1789,7 @@ function Home({ user, onLogout }) {
               )}
             </section>
 
-            {/* WEB SERIES */}
+            {/* WEB SERIES - PHASE 6 */}
 
             <section className="content-section" id="series">
               <div className="section-heading">
@@ -1500,7 +1813,7 @@ function Home({ user, onLogout }) {
                     <MovieCard
                       key={item.id}
                       movie={item}
-                      onMoreInfo={handleMoreInfo}
+                      onMoreInfo={handleSeriesMoreInfo}
                       canWatchlist={false}
                     />
                   ))}
@@ -1508,7 +1821,7 @@ function Home({ user, onLogout }) {
               )}
             </section>
 
-            {/* CONTINUE WATCHING */}
+            {/* CONTINUE WATCHING - MOVIES */}
 
             <section
               className="content-section"
@@ -1678,7 +1991,7 @@ function Home({ user, onLogout }) {
         )}
       </main>
 
-      {/* VIDEO PLAYER */}
+      {/* MOVIE VIDEO PLAYER */}
 
       {playerMovie && (
         <div
@@ -1723,6 +2036,68 @@ function Home({ user, onLogout }) {
               watching. Pause or close the player to save your latest
               position.
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* PHASE 6 - EPISODE VIDEO PLAYER */}
+
+      {playerEpisode && (
+        <div
+          className="movie-modal-backdrop"
+          onClick={closeEpisodePlayer}
+        >
+          <div
+            className="movie-modal video-player-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              className="modal-close"
+              onClick={closeEpisodePlayer}
+              aria-label="Close episode player"
+            >
+              <X size={22} />
+            </button>
+
+            <span className="section-label">EON ORIGINAL SERIES</span>
+            <h2>{playerEpisode.title}</h2>
+
+            {playerEpisode.video_url ? (
+              <video
+                ref={episodeVideoRef}
+                src={playerEpisode.video_url}
+                controls
+                autoPlay
+                playsInline
+                style={{
+                  width: "100%",
+                  maxHeight: "65vh",
+                  background: "#000",
+                  borderRadius: "10px"
+                }}
+                onLoadedMetadata={handleEpisodeVideoLoaded}
+                onTimeUpdate={handleEpisodeTimeUpdate}
+                onPause={handleEpisodePause}
+              >
+                Your browser does not support HTML video.
+              </video>
+            ) : (
+              <div className="empty-watchlist">
+                <PlayCircle size={48} />
+                <h3>Episode Video Not Available</h3>
+                <p>
+                  This episode does not have a video URL yet.
+                  Add a valid video URL to the episode in the database
+                  to enable playback.
+                </p>
+              </div>
+            )}
+
+            <p>
+              Saved progress: {formatTime(episodeSavedProgress)}
+            </p>
+
+            {episodeSaving && <p>Saving episode progress...</p>}
           </div>
         </div>
       )}
@@ -1904,6 +2279,204 @@ function Home({ user, onLogout }) {
                 <Play size={17} fill="currentColor" />
                 Play Now
               </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* PHASE 6 - WEB SERIES DETAILS */}
+
+      {selectedSeries && (
+        <div
+          className="movie-modal-backdrop"
+          onClick={closeSeriesDetails}
+        >
+          <div
+            className="movie-modal series-details-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              className="modal-close"
+              onClick={closeSeriesDetails}
+              aria-label="Close series details"
+            >
+              <X size={22} />
+            </button>
+
+            {selectedSeries.poster_url && (
+              <div
+                className="modal-poster"
+                style={{
+                  backgroundImage: `linear-gradient(to top, #111 0%, transparent 100%), url("${selectedSeries.poster_url}")`,
+                  backgroundSize: "cover",
+                  backgroundPosition: "center"
+                }}
+              />
+            )}
+
+            <span className="section-label">EON ORIGINAL SERIES</span>
+            <h2>{selectedSeries.title || "Untitled Series"}</h2>
+
+            {seriesLoading ? (
+              <p>Loading series details...</p>
+            ) : (
+              <>
+                <p className="modal-description">
+                  {selectedSeries.description || "No description available."}
+                </p>
+
+                <p>
+                  <strong>Release Year:</strong>{" "}
+                  {selectedSeries.release_year ||
+                    selectedSeries.year ||
+                    "N/A"}
+                </p>
+
+                <p>
+                  <strong>Total Episodes:</strong>{" "}
+                  {selectedSeries.total_episodes ??
+                    seriesSeasons.reduce(
+                      (total, season) =>
+                        total + Number(season.episode_count || 0),
+                      0
+                    )}
+                </p>
+
+                <div className="series-season-list">
+                  <h3>Seasons</h3>
+
+                  {seriesSeasons.length === 0 ? (
+                    <p>No seasons available.</p>
+                  ) : (
+                    <div className="season-buttons">
+                      {seriesSeasons.map((season) => (
+                        <button
+                          type="button"
+                          key={season.season_number}
+                          className={
+                            Number(selectedSeason) ===
+                            Number(season.season_number)
+                              ? "play-button"
+                              : "info-button"
+                          }
+                          onClick={() =>
+                            handleSeasonChange(season.season_number)
+                          }
+                        >
+                          Season {season.season_number}
+                          {" "}({season.episode_count} Episodes)
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="series-episode-list">
+                  <h3>
+                    Season {selectedSeason} Episodes
+                  </h3>
+
+                  {episodeLoading ? (
+                    <p>Loading episodes...</p>
+                  ) : seriesEpisodes.length === 0 ? (
+                    <p>No episodes available in this season.</p>
+                  ) : (
+                    <div className="episode-list">
+                      {seriesEpisodes.map((episode) => (
+                        <article
+                          className="movie-review episode-card"
+                          key={episode.id}
+                        >
+                          <div>
+                            <strong>
+                              Episode {episode.episode_number}:{" "}
+                              {episode.title}
+                            </strong>
+
+                            <p>
+                              {episode.description ||
+                                "No episode description available."}
+                            </p>
+
+                            <small>
+                              Duration:{" "}
+                              {formatTime(episode.duration_seconds || 0)}
+                            </small>
+                          </div>
+
+                          <div className="episode-actions">
+                            <button
+                              type="button"
+                              className="info-button"
+                              onClick={() =>
+                                handleEpisodeDetails(episode)
+                              }
+                            >
+                              <Info size={15} />
+                              Details
+                            </button>
+
+                            <button
+                              type="button"
+                              className="play-button"
+                              onClick={() =>
+                                handlePlayEpisode(episode)
+                              }
+                            >
+                              <Play size={15} fill="currentColor" />
+                              Play
+                            </button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {selectedEpisode && (
+                  <div className="episode-detail-panel">
+                    <h3>{selectedEpisode.title}</h3>
+
+                    <p>
+                      {selectedEpisode.description ||
+                        "No episode description available."}
+                    </p>
+
+                    <p>
+                      <strong>Episode:</strong>{" "}
+                      {selectedEpisode.episode_number}
+                    </p>
+
+                    <p>
+                      <strong>Duration:</strong>{" "}
+                      {formatTime(selectedEpisode.duration_seconds || 0)}
+                    </p>
+
+                    <p>
+                      <strong>Saved Progress:</strong>{" "}
+                      {formatTime(episodeSavedProgress)}
+                    </p>
+
+                    {!selectedEpisode.video_url && (
+                      <p>
+                        Video URL is not available for this episode yet.
+                      </p>
+                    )}
+
+                    <button
+                      type="button"
+                      className="play-button"
+                      onClick={() =>
+                        handlePlayEpisode(selectedEpisode)
+                      }
+                      disabled={episodeLoading}
+                    >
+                      <Play size={15} fill="currentColor" />
+                      {episodeLoading ? "Loading..." : "Play Episode"}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>

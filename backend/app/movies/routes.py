@@ -10,12 +10,14 @@ from app.database import get_db
 from app.schemas import (
     MovieReviewCreate,
     MovieRatingCreate,
-    WatchProgressCreate
+    WatchProgressCreate,
+    EpisodeProgressCreate
 )
 
 from app.models import (
     Movie,
     WebSeries,
+    Episode,
     Language,
     Category,
     MovieRating,
@@ -24,7 +26,6 @@ from app.models import (
     WatchHistory,
     Watchlist
 )
-
 from app.auth.routes import get_current_user
 
 
@@ -927,4 +928,274 @@ def remove_from_watchlist(
     return {
         "message": "Movie removed from My List successfully",
         "movie_id": movie_id
+    }
+# GET WEB SERIES DETAILS
+@router.get("/web-series/{series_id}")
+def get_web_series_details(
+    series_id: int,
+    db: Session = Depends(get_db)
+):
+    series = (
+        db.query(WebSeries)
+        .filter(
+            WebSeries.id == series_id,
+            WebSeries.is_published.is_(True)
+        )
+        .first()
+    )
+
+    if not series:
+        raise HTTPException(
+            status_code=404,
+            detail="Web Series not found"
+        )
+
+    episode_count = (
+        db.query(Episode)
+        .filter(Episode.series_id == series_id)
+        .count()
+    )
+
+    return {
+        "id": series.id,
+        "title": series.title,
+        "description": series.description,
+        "poster_url": series.poster_url,
+        "language_id": series.language_id,
+        "category_id": series.category_id,
+        "total_episodes": episode_count
+    }
+
+
+# GET WEB SERIES SEASONS
+@router.get("/web-series/{series_id}/seasons")
+def get_web_series_seasons(
+    series_id: int,
+    db: Session = Depends(get_db)
+):
+    series = (
+        db.query(WebSeries)
+        .filter(
+            WebSeries.id == series_id,
+            WebSeries.is_published.is_(True)
+        )
+        .first()
+    )
+
+    if not series:
+        raise HTTPException(
+            status_code=404,
+            detail="Web Series not found"
+        )
+
+    seasons = (
+        db.query(Episode.season_number)
+        .filter(Episode.series_id == series_id)
+        .distinct()
+        .order_by(Episode.season_number)
+        .all()
+    )
+
+    return [
+        {
+            "season_number": season_number,
+            "episode_count": (
+                db.query(Episode)
+                .filter(
+                    Episode.series_id == series_id,
+                    Episode.season_number == season_number
+                )
+                .count()
+            )
+        }
+        for (season_number,) in seasons
+    ]
+# ==========================================
+# GET EPISODES BY WEB SERIES
+# ==========================================
+
+@router.get("/web-series/{series_id}/episodes")
+def get_web_series_episodes(
+    series_id: int,
+    season_number: Optional[int] = None,
+    db: Session = Depends(get_db)
+):
+    series = db.query(WebSeries).filter(
+        WebSeries.id == series_id,
+        WebSeries.is_published.is_(True)
+    ).first()
+
+    if not series:
+        raise HTTPException(404, "Web Series not found")
+
+    query = db.query(Episode).filter(
+        Episode.series_id == series_id
+    )
+
+    if season_number is not None:
+        query = query.filter(
+            Episode.season_number == season_number
+        )
+
+    episodes = query.order_by(
+        Episode.season_number,
+        Episode.episode_number
+    ).all()
+
+    return {
+        "series_id": series_id,
+        "series_title": series.title,
+        "total_episodes": len(episodes),
+        "episodes": [
+            {
+                "id": item.id,
+                "season_number": item.season_number,
+                "episode_number": item.episode_number,
+                "title": item.title,
+                "description": item.description,
+                "video_url": item.video_url,
+                "duration_seconds": item.duration_seconds
+            }
+            for item in episodes
+        ]
+    }
+
+# ==========================================
+# GET EPISODE DETAILS
+# ==========================================
+
+@router.get("/episodes/{episode_id}")
+def get_episode_details(
+    episode_id: int,
+    db: Session = Depends(get_db)
+):
+    episode = (
+        db.query(Episode)
+        .join(WebSeries, Episode.series_id == WebSeries.id)
+        .filter(
+            Episode.id == episode_id,
+            WebSeries.is_published.is_(True)
+        )
+        .first()
+    )
+
+    if not episode:
+        raise HTTPException(
+            status_code=404,
+            detail="Episode not found"
+        )
+
+    return {
+        "id": episode.id,
+        "series_id": episode.series_id,
+        "season_number": episode.season_number,
+        "episode_number": episode.episode_number,
+        "title": episode.title,
+        "description": episode.description,
+        "video_url": episode.video_url,
+        "duration_seconds": episode.duration_seconds
+    }
+# ==========================================
+# SAVE OR UPDATE EPISODE WATCH PROGRESS
+# ==========================================
+
+@router.post("/episodes/{episode_id}/progress")
+def save_episode_progress(
+    episode_id: int,
+    data: EpisodeProgressCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+    episode = (
+        db.query(Episode)
+        .join(WebSeries, Episode.series_id == WebSeries.id)
+        .filter(
+            Episode.id == episode_id,
+            WebSeries.is_published.is_(True)
+        )
+        .first()
+    )
+
+    if episode is None:
+        raise HTTPException(404, "Episode not found")
+
+    if data.episode_id != episode_id:
+        raise HTTPException(
+            400,
+            "Episode ID in request does not match URL"
+        )
+
+    if (
+        episode.duration_seconds is not None
+        and data.progress_seconds > episode.duration_seconds
+    ):
+        raise HTTPException(
+            400,
+            "Progress cannot exceed episode duration"
+        )
+
+    history = db.query(WatchHistory).filter(
+        WatchHistory.user_id == user.id,
+        WatchHistory.episode_id == episode_id
+    ).first()
+
+    if history:
+        history.progress_seconds = data.progress_seconds
+        history.watched_at = func.now()
+        message = "Episode progress updated successfully"
+    else:
+        history = WatchHistory(
+            user_id=user.id,
+            episode_id=episode_id,
+            progress_seconds=data.progress_seconds
+        )
+        db.add(history)
+        message = "Episode progress saved successfully"
+
+    db.commit()
+    db.refresh(history)
+
+    return {
+        "message": message,
+        "episode_id": episode_id,
+        "user_id": user.id,
+        "progress_seconds": history.progress_seconds,
+        "duration_seconds": episode.duration_seconds
+    }
+# ==========================================
+# GET USER EPISODE WATCH PROGRESS
+# ==========================================
+
+@router.get("/episodes/{episode_id}/progress")
+def get_episode_progress(
+    episode_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+    episode = (
+        db.query(Episode)
+        .join(WebSeries, Episode.series_id == WebSeries.id)
+        .filter(
+            Episode.id == episode_id,
+            WebSeries.is_published.is_(True)
+        )
+        .first()
+    )
+
+    if episode is None:
+        raise HTTPException(404, "Episode not found")
+
+    history = db.query(WatchHistory).filter(
+        WatchHistory.user_id == user.id,
+        WatchHistory.episode_id == episode_id
+    ).first()
+
+    return {
+        "episode_id": episode_id,
+        "user_id": user.id,
+        "progress_seconds": (
+            history.progress_seconds if history else 0
+        ),
+        "duration_seconds": episode.duration_seconds,
+        "watched": history is not None
     }

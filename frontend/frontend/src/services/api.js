@@ -249,6 +249,92 @@ export const getMovieRecommendations = async (token, limit = 20) =>
     })
   ).data;
 
+// ========================================
+// PHASE 6 - WEB SERIES DETAILS
+// ========================================
+
+export const getWebSeriesDetails = async (seriesId) => {
+  const response = await api.get(`/web-series/${seriesId}`);
+  return response.data;
+};
+
+// ========================================
+// PHASE 6 - WEB SERIES SEASONS
+// ========================================
+
+export const getWebSeriesSeasons = async (seriesId) => {
+  const response = await api.get(
+    `/web-series/${seriesId}/seasons`
+  );
+  return response.data;
+};
+
+// ========================================
+// PHASE 6 - SEASON EPISODES
+// ========================================
+
+export const getWebSeriesEpisodes = async (
+  seriesId,
+  seasonNumber = ""
+) => {
+  const response = await api.get(
+    `/web-series/${seriesId}/episodes`,
+    {
+      params: {
+        season_number: seasonNumber || undefined
+      }
+    }
+  );
+
+  return response.data;
+};
+
+// ========================================
+// PHASE 6 - EPISODE DETAILS
+// ========================================
+
+export const getEpisodeDetails = async (episodeId) => {
+  const response = await api.get(`/episodes/${episodeId}`);
+  return response.data;
+};
+
+// ========================================
+// PHASE 6 - SAVE EPISODE PROGRESS
+// ========================================
+
+export const saveEpisodeProgress = async (
+  episodeId,
+  progressSeconds,
+  token
+) => {
+  const response = await api.post(
+    `/episodes/${episodeId}/progress`,
+    {
+      episode_id: Number(episodeId),
+      progress_seconds: Math.floor(Number(progressSeconds))
+    },
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+// ========================================
+// PHASE 6 - GET EPISODE PROGRESS
+// ========================================
+
+export const getEpisodeProgress = async (
+  episodeId,
+  token
+) => {
+  const response = await api.get(
+    `/episodes/${episodeId}/progress`,
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
 
 // ==============================
 // DEFAULT EXPORT
