@@ -6,55 +6,92 @@ const API_BASE_URL = "http://127.0.0.1:8000/api";
 const api = axios.create({
   baseURL: API_BASE_URL,
   headers: {
-    "Content-Type": "application/json",
-  },
+    "Content-Type": "application/json"
+  }
 });
 
-// Get all published movies
+// ==============================
+// AUTHORIZATION HELPER
+// ==============================
+
+const authConfig = (token) => ({
+  headers: {
+    Authorization: `Bearer ${token}`
+  }
+});
+
+// ==============================
+// MOVIES
+// ==============================
+
 export const getMovies = async () => {
   const response = await api.get("/movies/");
   return response.data;
 };
 
-// Get movie details
 export const getMovieDetails = async (movieId) => {
   const response = await api.get(`/movies/${movieId}`);
   return response.data;
 };
+// ==============================
+// PHASE 5 - TRENDING MOVIES
+// ==============================
 
-// Get all published web series
+export const getTrendingMovies = async () => {
+  const response = await api.get("/movies/trending");
+  return response.data;
+};
+
+// ==============================
+// PHASE 5 - POPULAR TELUGU MOVIES
+// ==============================
+
+export const getPopularTeluguMovies = async () => {
+  const response = await api.get("/movies/popular-telugu");
+  return response.data;
+};
+
+// ==============================
+// WEB SERIES
+// ==============================
+
 export const getWebSeries = async () => {
   const response = await api.get("/web-series/");
   return response.data;
 };
 
+// ==============================
+// SEARCH
+// ==============================
 
 export const searchMovies = async (title = "", year = "") => {
-  const params = {};
-
-  if (title.trim()) {
-    params.title = title.trim();
-  }
-
-  if (year && !Number.isNaN(Number(year))) {
-    params.year = Number(year);
-  }
-
   const response = await api.get("/movies/search", {
-    params
+    params: {
+      title,
+      year: year || undefined
+    }
   });
 
   return response.data;
 };
 
-// Get available languages and categories
+// ==============================
+// FILTER OPTIONS
+// ==============================
+
 export const getMovieFilters = async () => {
   const response = await api.get("/movie-filters/");
   return response.data;
 };
 
-// Filter movies
-export const filterMovies = async (categoryId = "", languageId = "") => {
+// ==============================
+// FILTER MOVIES
+// ==============================
+
+export const filterMovies = async (
+  categoryId = "",
+  languageId = ""
+) => {
   const response = await api.get("/movies/filter/", {
     params: {
       category_id: categoryId || undefined,
@@ -65,5 +102,156 @@ export const filterMovies = async (categoryId = "", languageId = "") => {
   return response.data;
 };
 
+// ==============================
+// MOVIE RATINGS
+// ==============================
+
+export const submitMovieRating = async (movieId, rating, token) => {
+  const response = await api.post(
+    `/movies/${movieId}/rating`,
+    { rating },
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+export const getMovieRatings = async (movieId) => {
+  const response = await api.get(`/movies/${movieId}/ratings`);
+  return response.data;
+};
+
+// ==============================
+// MOVIE REVIEWS
+// ==============================
+
+export const submitMovieReview = async (
+  movieId,
+  reviewText,
+  token
+) => {
+  const response = await api.post(
+    `/movies/${movieId}/review`,
+    { review_text: reviewText },
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+export const getMovieReviews = async (movieId) => {
+  const response = await api.get(`/movies/${movieId}/reviews`);
+  return response.data;
+};
+
+// ==============================
+// WATCHLIST / MY LIST
+// ==============================
+
+// Add movie to My List
+export const addToWatchlist = async (movieId, token) => {
+  const response = await api.post(
+    `/watchlist/${movieId}`,
+    {},
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+// Get user's My List
+export const getMyWatchlist = async (token) => {
+  const response = await api.get(
+    "/watchlist/",
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+// Remove movie from My List
+export const removeFromWatchlist = async (movieId, token) => {
+  const response = await api.delete(
+    `/watchlist/${movieId}`,
+    authConfig(token)
+  );
+
+  return response.data;
+};
+// ========================================
+// WATCH HISTORY
+// ========================================
+
+// Save or update movie progress
+export const saveWatchProgress = async (
+  movieId,
+  progressSeconds,
+  token
+) =>
+  (
+    await api.post(
+      "/watch-history/",
+      {
+        movie_id: movieId,
+        progress_seconds: progressSeconds
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    )
+  ).data;
+
+
+// Get complete watch history
+export const getWatchHistory = async (token) =>
+  (
+    await api.get("/watch-history/", {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    })
+  ).data;
+
+
+// Get Continue Watching movies
+export const getContinueWatching = async (token) =>
+  (
+    await api.get("/watch-history/continue-watching", {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    })
+  ).data;
+
+
+// Delete watch history
+export const deleteWatchHistory = async (
+  movieId,
+  token
+) =>
+  (
+    await api.delete(`/watch-history/${movieId}`, {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    })
+  ).data;
+
+export const getMovieRecommendations = async (token, limit = 20) =>
+  (
+    await api.get("/recommendations/movies/", {
+      params: { limit },
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    })
+  ).data;
+
+
+// ==============================
+// DEFAULT EXPORT
+// ==============================
 
 export default api;

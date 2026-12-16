@@ -6,10 +6,13 @@ from sqlalchemy import text
 from app.database import get_db
 from app.auth.routes import router as auth_router
 from app.movies.routes import router as movies_router
+
+
 app = FastAPI(
     title="Echoes Of The Net API",
-    version="0.1.0"
+    version="4.0.0"
 )
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -19,8 +22,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 app.include_router(auth_router)
 app.include_router(movies_router)
+
 
 @app.get("/")
 def home():
@@ -37,14 +42,21 @@ def health():
 
 @app.get("/api/db-check")
 def database_check():
+
     db = next(get_db())
+
     try:
         db.execute(text("SELECT 1"))
-        return {"database": "Connected Successfully"}
+
+        return {
+            "database": "Connected Successfully"
+        }
+
     except Exception as e:
         return {
             "database": "Connection Failed",
             "error": str(e)
         }
+
     finally:
         db.close()

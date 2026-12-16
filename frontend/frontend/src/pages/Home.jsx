@@ -1,6 +1,5 @@
 
-
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Play,
@@ -9,7 +8,11 @@ import {
   Clock,
   PlayCircle,
   X,
-  Search
+  Search,
+  Bookmark,
+  Trash2,
+  Sparkles,
+  RefreshCw
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
@@ -20,46 +23,54 @@ import {
   getMovieDetails,
   searchMovies,
   getMovieFilters,
-  filterMovies
+  filterMovies,
+  submitMovieRating,
+  submitMovieReview,
+  getMovieRatings,
+  getMovieReviews,
+  addToWatchlist,
+  getMyWatchlist,
+  removeFromWatchlist,
+  saveWatchProgress,
+  getWatchHistory,
+  getContinueWatching,
+  deleteWatchHistory,
+  getMovieRecommendations,
+  getTrendingMovies,
+  getPopularTeluguMovies
 } from "../services/api";
 
 import "./Home.css";
 
-// Continue Watching sample data
-const watching = [
-  {
-    id: 10,
-    title: "Dark Horizon",
-    progress: 65,
-    duration: "42 min left",
-    color: "poster-blue"
-  },
-  {
-    id: 11,
-    title: "The Silent Code",
-    progress: 35,
-    duration: "28 min left",
-    color: "poster-purple"
-  },
-  {
-    id: 12,
-    title: "Wild Escape",
-    progress: 80,
-    duration: "15 min left",
-    color: "poster-green"
-  }
-];
+// ==================================================
+// HELPERS
+// ==================================================
 
-// Convert API responses into arrays
 function getArrayResponse(data) {
   if (Array.isArray(data)) return data;
-  if (Array.isArray(data?.movies)) return data.movies;
-  if (Array.isArray(data?.results)) return data.results;
-  if (Array.isArray(data?.items)) return data.items;
+
+  const keys = [
+    "movies",
+    "results",
+    "items",
+    "history",
+    "continue_watching",
+    "watchlist",
+    "recommendations",
+    "trending_movies",
+    "trending",
+    "popular_telugu_movies",
+    "popular_telugu",
+    "data"
+  ];
+
+  for (const key of keys) {
+    if (Array.isArray(data?.[key])) return data[key];
+  }
+
   return [];
 }
 
-// Format movie data received from backend
 function formatMovie(movie) {
   return {
     ...movie,
@@ -69,8 +80,44 @@ function formatMovie(movie) {
   };
 }
 
-// Movie and Series Card
-function MovieCard({ movie, onMoreInfo }) {
+function formatTime(seconds = 0) {
+  const value = Math.max(0, Math.floor(Number(seconds) || 0));
+  const hours = Math.floor(value / 3600);
+  const minutes = Math.floor((value % 3600) / 60);
+  const remaining = value % 60;
+
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, "0")}:${String(
+      remaining
+    ).padStart(2, "0")}`;
+  }
+
+  return `${minutes}:${String(remaining).padStart(2, "0")}`;
+}
+
+function normalizeHistoryItem(item) {
+  if (!item) return null;
+
+  const movie = item.movie || item;
+  const movieId = item.movie_id || movie.id;
+
+  if (!movie || !movieId) return null;
+
+  return {
+    ...item,
+    movie,
+    movie_id: Number(movieId),
+    progress_seconds: Number(item.progress_seconds || 0)
+  };
+}
+
+function MovieCard({
+  movie,
+  onMoreInfo,
+  onAddToList,
+  isSaved,
+  canWatchlist = true
+}) {
   const posterStyle = movie.poster_url
     ? {
         backgroundImage: `linear-gradient(to top, rgba(0,0,0,0.95), rgba(0,0,0,0.1)), url("${movie.poster_url}")`,
@@ -100,6 +147,7 @@ function MovieCard({ movie, onMoreInfo }) {
         </div>
 
         <button
+          type="button"
           className="poster-info-btn"
           onClick={() => onMoreInfo(movie)}
           aria-label={`More information about ${movie.title || "movie"}`}
@@ -114,33 +162,59 @@ function MovieCard({ movie, onMoreInfo }) {
         <div className="movie-meta">
           <span>{movie.year || movie.release_year || "New Release"}</span>
 
-          {movie.rating && (
+          {movie.average_rating > 0 && (
             <span className="rating">
               <Star size={13} fill="currentColor" />
-              {movie.rating}
+              {Number(movie.average_rating).toFixed(1)}
             </span>
           )}
         </div>
 
         <p>{movie.genre || "EON Original"}</p>
+
+        {canWatchlist && (
+          <button
+            type="button"
+            className={`watchlist-btn ${isSaved ? "saved" : ""}`}
+            onClick={() => onAddToList(movie)}
+            disabled={isSaved}
+          >
+            <Bookmark
+              size={16}
+              fill={isSaved ? "currentColor" : "none"}
+            />
+            {isSaved ? "Added to My List" : "Add to My List"}
+          </button>
+        )}
       </div>
     </article>
   );
 }
 
-// Main Home Component
+// ==================================================
+// MAIN HOME
+// ==================================================
+
 function Home({ user, onLogout }) {
   const [selectedMovie, setSelectedMovie] = useState(null);
+  const [playerMovie, setPlayerMovie] = useState(null);
+
   const [notice, setNotice] = useState("");
+  const [apiError, setApiError] = useState("");
 
   const [movies, setMovies] = useState([]);
   const [series, setSeries] = useState([]);
+  const [recommendations, setRecommendations] = useState([]);
+  const [trendingMovies, setTrendingMovies] = useState([]);
+  const [popularTeluguMovies, setPopularTeluguMovies] = useState([]);
+  const [discoverLoading, setDiscoverLoading] = useState(true);
+  const [discoverError, setDiscoverError] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [searchLoading, setSearchLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
-
-  const [apiError, setApiError] = useState("");
+  const [recommendationLoading, setRecommendationLoading] =
+    useState(false);
 
   const [searchText, setSearchText] = useState("");
   const [selectedYear, setSelectedYear] = useState("");
@@ -151,7 +225,40 @@ function Home({ user, onLogout }) {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedLanguage, setSelectedLanguage] = useState("");
 
-  // Load movies, series and filter options
+  // Ratings and reviews
+  const [selectedRating, setSelectedRating] = useState(5);
+  const [reviewText, setReviewText] = useState("");
+  const [ratingsData, setRatingsData] = useState(null);
+  const [reviewsData, setReviewsData] = useState([]);
+  const [ratingSubmitting, setRatingSubmitting] = useState(false);
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+
+  // Navigation and My List
+  const [activePage, setActivePage] = useState("Home");
+  const [watchlist, setWatchlist] = useState([]);
+  const [watchlistLoading, setWatchlistLoading] = useState(false);
+  const [watchlistBusy, setWatchlistBusy] = useState(false);
+
+  // Watch History
+  const [watchHistory, setWatchHistory] = useState([]);
+  const [continueWatching, setContinueWatching] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyBusy, setHistoryBusy] = useState(false);
+
+  // Video player
+  const videoRef = useRef(null);
+  const lastProgressSaveRef = useRef(0);
+  const saveInFlightRef = useRef(false);
+  const pendingProgressRef = useRef(null);
+
+  const getAuthToken = () =>
+    localStorage.getItem("access_token") ||
+    localStorage.getItem("token");
+
+  // ==================================================
+  // LOAD MOVIES, SERIES AND FILTERS
+  // ==================================================
+
   useEffect(() => {
     let active = true;
 
@@ -167,21 +274,16 @@ function Home({ user, onLogout }) {
 
       if (!active) return;
 
-      // Movies
       if (results[0].status === "fulfilled") {
-        const movieData = getArrayResponse(results[0].value);
-        setMovies(movieData.map(formatMovie));
+        setMovies(getArrayResponse(results[0].value).map(formatMovie));
       } else {
         console.error("Movies API error:", results[0].reason);
         setApiError("Unable to load movies from the server.");
       }
 
-      // Web Series
       if (results[1].status === "fulfilled") {
-        const seriesData = getArrayResponse(results[1].value);
-
         setSeries(
-          seriesData.map((item) => ({
+          getArrayResponse(results[1].value).map((item) => ({
             ...item,
             year: item.release_year || item.year,
             genre: item.genre || "Web Series",
@@ -189,24 +291,13 @@ function Home({ user, onLogout }) {
           }))
         );
       } else {
-        console.error("Web Series API error:", results[1].reason);
+        console.error("Series API error:", results[1].reason);
       }
 
-      // Genre and Language options
       if (results[2].status === "fulfilled") {
-        const filterData = results[2].value || {};
-
-        setCategories(
-          Array.isArray(filterData.categories)
-            ? filterData.categories
-            : []
-        );
-
-        setLanguages(
-          Array.isArray(filterData.languages)
-            ? filterData.languages
-            : []
-        );
+        const data = results[2].value || {};
+        setCategories(Array.isArray(data.categories) ? data.categories : []);
+        setLanguages(Array.isArray(data.languages) ? data.languages : []);
       } else {
         console.error("Filter options error:", results[2].reason);
       }
@@ -221,14 +312,281 @@ function Home({ user, onLogout }) {
     };
   }, []);
 
-  // Navigate to page sections
-  const handleNavigate = (section) => {
-    document.getElementById(section)?.scrollIntoView({
-      behavior: "smooth"
-    });
+  // ==================================================
+  // TRENDING AND POPULAR TELUGU MOVIES - PHASE 5
+  // ==================================================
+
+  const loadDiscoverMovies = async () => {
+    setDiscoverLoading(true);
+    setDiscoverError("");
+
+    const [trendingResult, teluguResult] = await Promise.allSettled([
+      getTrendingMovies(),
+      getPopularTeluguMovies()
+    ]);
+
+    if (trendingResult.status === "fulfilled") {
+      setTrendingMovies(
+        getArrayResponse(trendingResult.value).map(formatMovie)
+      );
+    } else {
+      console.error("Trending movies API error:", trendingResult.reason);
+      setTrendingMovies([]);
+      setDiscoverError("Unable to load one or more discovery sections.");
+    }
+
+    if (teluguResult.status === "fulfilled") {
+      setPopularTeluguMovies(
+        getArrayResponse(teluguResult.value).map(formatMovie)
+      );
+    } else {
+      console.error("Popular Telugu movies API error:", teluguResult.reason);
+      setPopularTeluguMovies([]);
+      setDiscoverError("Unable to load one or more discovery sections.");
+    }
+
+    setDiscoverLoading(false);
   };
 
-  // Search movies by title and year
+  useEffect(() => {
+    loadDiscoverMovies();
+  }, []);
+
+  // ==================================================
+  // RECOMMENDATIONS - PHASE 5
+  // ==================================================
+
+  const loadRecommendations = async () => {
+    const token = getAuthToken();
+
+    if (!token) {
+      setRecommendations([]);
+      return;
+    }
+
+    setRecommendationLoading(true);
+
+    try {
+      const response = await getMovieRecommendations(token, 20);
+
+      setRecommendations(
+        getArrayResponse(response).map((movie) => ({
+          ...formatMovie(movie),
+          recommendation_reason:
+            movie.recommendation_reason || "Recommended for you",
+          average_rating: Number(movie.average_rating || 0),
+          total_ratings: Number(movie.total_ratings || 0)
+        }))
+      );
+    } catch (error) {
+      console.error(
+        "Recommendations loading error:",
+        error.response?.data || error
+      );
+
+      setRecommendations([]);
+    } finally {
+      setRecommendationLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadRecommendations();
+  }, []);
+
+  // ==================================================
+  // MY LIST
+  // ==================================================
+
+  const loadWatchlist = async () => {
+    const token = getAuthToken();
+
+    if (!token) {
+      setWatchlist([]);
+      return;
+    }
+
+    setWatchlistLoading(true);
+
+    try {
+      const response = await getMyWatchlist(token);
+      setWatchlist(getArrayResponse(response));
+    } catch (error) {
+      console.error("Watchlist loading error:", error);
+      setNotice(error.response?.data?.detail || "Unable to load My List.");
+    } finally {
+      setWatchlistLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadWatchlist();
+  }, []);
+
+  const isMovieSaved = (movieId) =>
+    watchlist.some(
+      (item) =>
+        Number(item.movie_id || item.movie?.id || item.id) ===
+        Number(movieId)
+    );
+
+  const handleAddToList = async (movie) => {
+    const token = getAuthToken();
+
+    if (!token) {
+      setNotice("Please login to add movies to My List.");
+      return;
+    }
+
+    if (!movie?.id) {
+      setNotice("Movie ID not found.");
+      return;
+    }
+
+    if (isMovieSaved(movie.id)) {
+      setNotice("This movie is already in My List.");
+      return;
+    }
+
+    setWatchlistBusy(true);
+    setNotice("");
+
+    try {
+      await addToWatchlist(movie.id, token);
+      await loadWatchlist();
+      setNotice("Movie added to My List successfully!");
+    } catch (error) {
+      console.error("Add watchlist error:", error);
+      setNotice(
+        error.response?.data?.detail ||
+          "Unable to add movie to My List."
+      );
+    } finally {
+      setWatchlistBusy(false);
+    }
+  };
+
+  const handleRemoveFromList = async (movieId) => {
+    const token = getAuthToken();
+
+    if (!token) {
+      setNotice("Please login again.");
+      return;
+    }
+
+    setWatchlistBusy(true);
+
+    try {
+      await removeFromWatchlist(movieId, token);
+
+      setWatchlist((current) =>
+        current.filter(
+          (item) =>
+            Number(item.movie_id || item.movie?.id || item.id) !==
+            Number(movieId)
+        )
+      );
+
+      setNotice("Movie removed from My List.");
+    } catch (error) {
+      console.error("Remove watchlist error:", error);
+      setNotice(error.response?.data?.detail || "Unable to remove movie.");
+    } finally {
+      setWatchlistBusy(false);
+    }
+  };
+
+  // ==================================================
+  // WATCH HISTORY
+  // ==================================================
+
+  const loadWatchHistory = async () => {
+    const token = getAuthToken();
+
+    if (!token) {
+      setWatchHistory([]);
+      setContinueWatching([]);
+      return;
+    }
+
+    setHistoryLoading(true);
+
+    try {
+      const [historyResponse, continueResponse] = await Promise.all([
+        getWatchHistory(token),
+        getContinueWatching(token)
+      ]);
+
+      setWatchHistory(
+        getArrayResponse(historyResponse)
+          .map(normalizeHistoryItem)
+          .filter(Boolean)
+      );
+
+      setContinueWatching(
+        getArrayResponse(continueResponse)
+          .map(normalizeHistoryItem)
+          .filter(Boolean)
+      );
+    } catch (error) {
+      console.error("Watch History loading error:", error);
+      setNotice(
+        error.response?.data?.detail || "Unable to load Watch History."
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadWatchHistory();
+  }, []);
+
+  // ==================================================
+  // NAVIGATION
+  // ==================================================
+
+  const handleNavigate = (section) => {
+    setActivePage(section);
+    setNotice("");
+
+    if (section === "My List") {
+      loadWatchlist();
+      return;
+    }
+
+    if (section === "Home") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    const sectionIds = {
+      Movies: "movies",
+      "Web Series": "series",
+      Reels: "continue-watching",
+      "Continue Watching": "continue-watching",
+      "Watch History": "watch-history",
+      Search: "search",
+      "Recommended For You": "recommendations",
+      "Trending Movies": "trending-movies",
+      "Popular Telugu Movies": "popular-telugu"
+    };
+
+    const id = sectionIds[section];
+
+    if (id) {
+      setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({
+          behavior: "smooth"
+        });
+      }, 0);
+    }
+  };
+
+  // ==================================================
+  // SEARCH AND FILTERS
+  // ==================================================
+
   const handleSearch = async (event) => {
     event?.preventDefault();
 
@@ -242,49 +600,38 @@ function Home({ user, onLogout }) {
         selectedYear
       );
 
-    const searchResults = getArrayResponse(response).filter(
-  (movie) => movie && typeof movie === "object"
-);
+      const results = getArrayResponse(response).filter(
+        (movie) => movie && typeof movie === "object"
+      );
 
-      setMovies(searchResults.map(formatMovie));
+      setMovies(results.map(formatMovie));
 
-      if (searchResults.length === 0) {
+      if (!results.length) {
         setNotice("No movies found. Try another title or year.");
       }
     } catch (error) {
-      console.error(
-        "Search error:",
-        error.response?.data || error.message
-      );
-
-      const detail = error.response?.data?.detail;
-
+      console.error("Search error:", error);
       setApiError(
-        typeof detail === "string"
-          ? detail
-          : "Unable to search movies. Please try again."
+        error.response?.data?.detail ||
+          "Unable to search movies. Please try again."
       );
     } finally {
       setSearchLoading(false);
     }
   };
 
-  // Reset search and filters
   const handleResetSearch = async () => {
     setSearchText("");
     setSelectedYear("");
     setSelectedCategory("");
     setSelectedLanguage("");
-
     setNotice("");
     setApiError("");
     setSearchLoading(true);
 
     try {
       const response = await getMovies();
-      const movieData = getArrayResponse(response);
-
-      setMovies(movieData.map(formatMovie));
+      setMovies(getArrayResponse(response).map(formatMovie));
     } catch (error) {
       console.error("Reset movies error:", error);
       setApiError("Unable to reload movies.");
@@ -293,7 +640,6 @@ function Home({ user, onLogout }) {
     }
   };
 
-  // Filter movies by genre and language
   const handleFilter = async () => {
     setLoading(true);
     setApiError("");
@@ -305,26 +651,20 @@ function Home({ user, onLogout }) {
         selectedLanguage
       );
 
-      const filteredMovies = getArrayResponse(response);
+      const results = getArrayResponse(response);
+      setMovies(results.map(formatMovie));
 
-      setMovies(filteredMovies.map(formatMovie));
-
-      if (filteredMovies.length === 0) {
+      if (!results.length) {
         setNotice("No movies found for the selected filters.");
       }
     } catch (error) {
-      console.error(
-        "Filter error:",
-        error.response?.data || error.message
-      );
-
+      console.error("Filter error:", error);
       setApiError("Unable to filter movies. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  // Get genre name from category ID
   const getCategoryName = (categoryId) => {
     const category = categories.find(
       (item) => String(item.id) === String(categoryId)
@@ -333,7 +673,6 @@ function Home({ user, onLogout }) {
     return category?.name || "EON Original";
   };
 
-  // Get language name from language ID
   const getLanguageName = (languageId) => {
     const language = languages.find(
       (item) => String(item.id) === String(languageId)
@@ -342,88 +681,340 @@ function Home({ user, onLogout }) {
     return language?.name || "Not specified";
   };
 
-  // Open movie or series details
- 
-const handleMoreInfo = async (movie) => {
-  if (!movie || typeof movie !== "object") {
-    console.error("Invalid movie data:", movie);
-    setNotice("Invalid movie information.");
-    return;
-  }
+  // ==================================================
+  // RATINGS AND REVIEWS
+  // ==================================================
 
-  setSelectedMovie(movie);
-  setNotice("");
+  const loadMovieFeedback = async (movieId) => {
+    try {
+      const [ratings, reviews] = await Promise.all([
+        getMovieRatings(movieId),
+        getMovieReviews(movieId)
+      ]);
 
-  if (movie.contentType !== "ORIGINAL MOVIE" || !movie.id) {
-    return;
-  }
+      setRatingsData(ratings);
+      setReviewsData(Array.isArray(reviews?.reviews) ? reviews.reviews : []);
+    } catch (error) {
+      console.error("Feedback loading error:", error);
+      setRatingsData(null);
+      setReviewsData([]);
+    }
+  };
 
-  setDetailLoading(true);
+  const handleMoreInfo = async (movie) => {
+    if (!movie || typeof movie !== "object") {
+      setNotice("Invalid movie information.");
+      return;
+    }
 
-  try {
-    const response = await getMovieDetails(movie.id);
-    function formatMovies(data) {
-  return getArrayResponse(data)
-    .filter((movie) => movie && typeof movie === "object")
-    .map((movie) => ({
-      ...movie,
-      year: movie.release_year ?? movie.year ?? "N/A",
-      genre: movie.genre || "EON Original",
-      contentType: "ORIGINAL MOVIE"
-    }));
-}
+    setSelectedMovie(movie);
+    setNotice("");
+    setRatingsData(null);
+    setReviewsData([]);
+    setSelectedRating(5);
+    setReviewText("");
 
-    // Protect against null API responses
-    const details =
-      response && typeof response === "object"
-        ? response
-        : {};
+    if (!movie.id) return;
 
-    setSelectedMovie((current) => {
-      if (!current) return null;
+    setDetailLoading(true);
 
-      return {
-        ...current,
-        ...details,
-        year:
-          details.release_year ??
-          current.year ??
-          current.release_year ??
-          "N/A",
-        contentType: "ORIGINAL MOVIE"
-      };
-    });
-  } catch (error) {
-    console.error(
-      "Movie details API failed:",
-      error.response?.data || error.message
+    try {
+      const response = await getMovieDetails(movie.id);
+      const details = response || {};
+
+      setSelectedMovie((current) => {
+        if (!current || current.id !== movie.id) return current;
+
+        return {
+          ...current,
+          ...details,
+          year: details.release_year ?? current.year ?? "N/A",
+          contentType: "ORIGINAL MOVIE"
+        };
+      });
+
+      await loadMovieFeedback(movie.id);
+    } catch (error) {
+      console.error("Movie details error:", error);
+      setNotice(
+        error.response?.data?.detail ||
+          "Unable to load movie details."
+      );
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleSubmitRating = async () => {
+    const token = getAuthToken();
+
+    if (!token || !selectedMovie?.id) {
+      setNotice("Please login again.");
+      return;
+    }
+
+    setRatingSubmitting(true);
+
+    try {
+      await submitMovieRating(
+        selectedMovie.id,
+        selectedRating,
+        token
+      );
+
+      setNotice("Rating submitted successfully!");
+      await loadMovieFeedback(selectedMovie.id);
+      await loadRecommendations();
+    } catch (error) {
+      console.error("Rating submission error:", error);
+      setNotice(error.response?.data?.detail || "Unable to submit rating.");
+    } finally {
+      setRatingSubmitting(false);
+    }
+  };
+
+  const handleSubmitReview = async () => {
+    const token = getAuthToken();
+
+    if (!token || !selectedMovie?.id) {
+      setNotice("Please login again.");
+      return;
+    }
+
+    if (reviewText.trim().length < 3) {
+      setNotice("Review must contain at least 3 characters.");
+      return;
+    }
+
+    setReviewSubmitting(true);
+
+    try {
+      await submitMovieReview(
+        selectedMovie.id,
+        reviewText.trim(),
+        token
+      );
+
+      setReviewText("");
+      setNotice("Review submitted successfully!");
+      await loadMovieFeedback(selectedMovie.id);
+    } catch (error) {
+      console.error("Review submission error:", error);
+      setNotice(error.response?.data?.detail || "Unable to submit review.");
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
+  // ==================================================
+  // VIDEO PLAYER AND RESUME PLAYBACK
+  // ==================================================
+
+  const getSavedPosition = (movieId) => {
+    const entry = watchHistory.find(
+      (item) => Number(item.movie_id) === Number(movieId)
     );
 
-    const detail = error.response?.data?.detail;
+    return Number(entry?.progress_seconds || 0);
+  };
 
-    setNotice(
-      Array.isArray(detail)
-        ? detail.map((item) => item.msg).join(", ")
-        : typeof detail === "string"
-          ? detail
-          : "Unable to load movie details."
-    );
-  } finally {
-    setDetailLoading(false);
-  }
-};
+  const handlePlay = (movie) => {
+    if (!movie?.id) {
+      setNotice("Movie ID not found.");
+      return;
+    }
 
-  // Close movie details
-  const closeDetails = () => {
-    setSelectedMovie(null);
-    setDetailLoading(false);
+    if (!movie.video_url) {
+      setNotice("Video URL is not available for this movie.");
+      return;
+    }
+
+    lastProgressSaveRef.current = getSavedPosition(movie.id);
+    pendingProgressRef.current = null;
+
+    setPlayerMovie(movie);
     setNotice("");
   };
 
-  // Play Movie
-  const handlePlay = () => {
-    setNotice("Video playback will be added in Phase 11.");
+  const saveCurrentProgress = async (seconds) => {
+    const token = getAuthToken();
+
+    if (!token || !playerMovie?.id) return;
+
+    const currentTime = Math.floor(Number(seconds) || 0);
+
+    if (currentTime <= 0) return;
+
+    pendingProgressRef.current = currentTime;
+
+    if (saveInFlightRef.current) return;
+
+    saveInFlightRef.current = true;
+
+    try {
+      while (pendingProgressRef.current !== null) {
+        const position = pendingProgressRef.current;
+        pendingProgressRef.current = null;
+
+        await saveWatchProgress(
+          playerMovie.id,
+          position,
+          token
+        );
+
+        lastProgressSaveRef.current = position;
+
+        const updatedEntry = normalizeHistoryItem({
+          ...playerMovie,
+          progress_seconds: position
+        });
+
+        setWatchHistory((current) => {
+          const exists = current.some(
+            (item) => Number(item.movie_id) === Number(playerMovie.id)
+          );
+
+          return exists
+            ? current.map((item) =>
+                Number(item.movie_id) === Number(playerMovie.id)
+                  ? updatedEntry
+                  : item
+              )
+            : [updatedEntry, ...current];
+        });
+
+        setContinueWatching((current) => {
+          const exists = current.some(
+            (item) => Number(item.movie_id) === Number(playerMovie.id)
+          );
+
+          return exists
+            ? current.map((item) =>
+                Number(item.movie_id) === Number(playerMovie.id)
+                  ? updatedEntry
+                  : item
+              )
+            : [updatedEntry, ...current];
+        });
+      }
+    } catch (error) {
+      pendingProgressRef.current = null;
+      console.error("Saving progress failed:", error);
+    } finally {
+      saveInFlightRef.current = false;
+    }
   };
+
+  const handleVideoLoaded = () => {
+    const video = videoRef.current;
+
+    if (!video || !playerMovie) return;
+
+    const savedPosition = getSavedPosition(playerMovie.id);
+
+    if (
+      savedPosition > 0 &&
+      Number.isFinite(video.duration) &&
+      savedPosition < video.duration - 5
+    ) {
+      video.currentTime = savedPosition;
+    }
+  };
+
+  const handleVideoTimeUpdate = () => {
+    const video = videoRef.current;
+
+    if (!video || !playerMovie) return;
+
+    const currentTime = Math.floor(video.currentTime);
+
+    if (currentTime - lastProgressSaveRef.current >= 10) {
+      saveCurrentProgress(currentTime);
+    }
+  };
+
+  const handleVideoPause = () => {
+    const video = videoRef.current;
+
+    if (!video || !playerMovie) return;
+
+    const currentTime = Math.floor(video.currentTime);
+
+    if (currentTime > 0) {
+      saveCurrentProgress(currentTime);
+    }
+  };
+
+  const closePlayer = async () => {
+    const video = videoRef.current;
+
+    if (video && playerMovie) {
+      const currentTime = Math.floor(video.currentTime);
+
+      if (currentTime > 0) {
+        await saveCurrentProgress(currentTime);
+      }
+
+      if (!video.paused) {
+        video.pause();
+      }
+    }
+
+    setPlayerMovie(null);
+    pendingProgressRef.current = null;
+  };
+
+  // ==================================================
+  // DELETE WATCH HISTORY
+  // ==================================================
+
+  const handleDeleteHistory = async (movieId) => {
+    const token = getAuthToken();
+
+    if (!token) {
+      setNotice("Please login again.");
+      return;
+    }
+
+    setHistoryBusy(true);
+
+    try {
+      await deleteWatchHistory(movieId, token);
+
+      setWatchHistory((current) =>
+        current.filter(
+          (item) => Number(item.movie_id) !== Number(movieId)
+        )
+      );
+
+      setContinueWatching((current) =>
+        current.filter(
+          (item) => Number(item.movie_id) !== Number(movieId)
+        )
+      );
+
+      setNotice("Movie removed from Watch History.");
+    } catch (error) {
+      console.error("Delete history error:", error);
+      setNotice(
+        error.response?.data?.detail ||
+          "Unable to delete watch history."
+      );
+    } finally {
+      setHistoryBusy(false);
+    }
+  };
+
+  const closeDetails = () => {
+    setSelectedMovie(null);
+    setDetailLoading(false);
+    setRatingsData(null);
+    setReviewsData([]);
+  };
+
+  // ==================================================
+  // RENDER
+  // ==================================================
 
   return (
     <div className="ott-home">
@@ -431,322 +1022,713 @@ const handleMoreInfo = async (movie) => {
         user={user}
         onLogout={onLogout}
         onNavigate={handleNavigate}
+        activePage={activePage}
       />
 
       <main>
-        {/* Hero Banner */}
-        <section className="hero-banner" id="home">
-          <div className="hero-overlay">
-            <div className="hero-content">
-              <span className="hero-tag">
-                <Star size={14} fill="currentColor" />
-                EON ORIGINAL
+        {activePage === "My List" ? (
+          <section className="content-section my-list-page">
+            <div className="section-heading">
+              <div>
+                <span className="section-label">
+                  YOUR PERSONAL COLLECTION
+                </span>
+                <h2>My List</h2>
+              </div>
+
+              <span className="section-count">
+                {watchlist.length} Saved Movies
               </span>
+            </div>
 
-              <p className="hero-category">
-                ORIGINAL MOVIE • 2026
-              </p>
+            {watchlistLoading ? (
+              <p>Loading your saved movies...</p>
+            ) : watchlist.length === 0 ? (
+              <div className="empty-watchlist">
+                <Bookmark size={48} />
+                <h3>Your List is Empty</h3>
+                <p>
+                  Save your favourite movies and watch them anytime.
+                </p>
 
-              <h1>
-                BEYOND THE
-                <br />
-                UNKNOWN
-              </h1>
+                <button
+                  className="play-button"
+                  onClick={() => handleNavigate("Movies")}
+                >
+                  Explore Movies
+                </button>
+              </div>
+            ) : (
+              <div className="movie-grid">
+                {watchlist.map((entry) => {
+                  const movie = entry.movie || entry;
+                  const movieId = entry.movie_id || movie.id;
 
-              <div className="hero-meta">
-                <span>2026</span>
-                <span>2h 15m</span>
-                <span>Action • Adventure • Sci-Fi</span>
+                  return (
+                    <article
+                      className="movie-card"
+                      key={entry.watchlist_id || entry.id || movieId}
+                    >
+                      <div
+                        className="movie-poster poster-blue"
+                        style={
+                          movie.poster_url
+                            ? {
+                                backgroundImage: `linear-gradient(to top, rgba(0,0,0,0.95), rgba(0,0,0,0.1)), url("${movie.poster_url}")`,
+                                backgroundSize: "cover",
+                                backgroundPosition: "center"
+                              }
+                            : {}
+                        }
+                      >
+                        <span className="poster-brand">EON ORIGINAL</span>
+                        <div className="poster-content">
+                          <span className="poster-subtitle">SAVED MOVIE</span>
+                          <h3>{movie.title || "Untitled"}</h3>
+                        </div>
+                      </div>
 
-                <span className="hero-rating">
-                  <Star size={14} fill="currentColor" />
-                  9.2
+                      <div className="movie-details">
+                        <h3>{movie.title || "Untitled"}</h3>
+
+                        <div className="movie-meta">
+                          <span>{movie.release_year || "New Release"}</span>
+                        </div>
+
+                        <button
+                          type="button"
+                          className="watchlist-btn remove"
+                          disabled={watchlistBusy}
+                          onClick={() => handleRemoveFromList(movieId)}
+                        >
+                          <X size={16} />
+                          Remove from My List
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        ) : (
+          <>
+            {/* HERO */}
+
+            <section className="hero-banner" id="home">
+              <div className="hero-overlay">
+                <div className="hero-content">
+                  <span className="hero-tag">
+                    <Star size={14} fill="currentColor" />
+                    EON ORIGINAL
+                  </span>
+
+                  <p className="hero-category">
+                    ORIGINAL MOVIE • 2026
+                  </p>
+
+                  <h1>
+                    BEYOND THE
+                    <br />
+                    UNKNOWN
+                  </h1>
+
+                  <div className="hero-meta">
+                    <span>2026</span>
+                    <span>2h 15m</span>
+                    <span>Action • Adventure • Sci-Fi</span>
+                    <span className="hero-rating">
+                      <Star size={14} fill="currentColor" />
+                      9.2
+                    </span>
+                  </div>
+
+                  <p className="hero-description">
+                    Enter a world beyond imagination. One unexpected
+                    discovery will change the future of humanity forever.
+                  </p>
+
+                  <div className="hero-buttons">
+                    <button
+                      className="play-button"
+                      onClick={() =>
+                        setNotice(
+                          "Add a published movie with a video URL to play it here."
+                        )
+                      }
+                    >
+                      <Play size={19} fill="currentColor" />
+                      Play Now
+                    </button>
+
+                    <button
+                      className="info-button"
+                      onClick={() =>
+                        handleMoreInfo({
+                          title: "Beyond the Unknown",
+                          genre: "Action • Adventure • Sci-Fi",
+                          rating: "9.2",
+                          description:
+                            "An epic science-fiction adventure.",
+                          year: "2026",
+                          contentType: "ORIGINAL MOVIE"
+                        })
+                      }
+                    >
+                      <Info size={19} />
+                      More Info
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* NOTICES */}
+
+            {notice && (
+              <div className="home-notice">
+                <span>{notice}</span>
+                <button onClick={() => setNotice("")}>
+                  <X size={16} />
+                </button>
+              </div>
+            )}
+
+            {apiError && (
+              <div className="home-notice">
+                <span>{apiError}</span>
+                <button onClick={() => setApiError("")}>
+                  <X size={16} />
+                </button>
+              </div>
+            )}
+
+            {/* TRENDING MOVIES - PHASE 5 */}
+            <section className="content-section" id="trending-movies">
+              <div className="section-heading">
+                <div>
+                  <span className="section-label">WHAT'S HOT RIGHT NOW</span>
+                  <h2>Trending Movies</h2>
+                </div>
+                <span className="section-count">
+                  {trendingMovies.length} Titles
                 </span>
               </div>
 
-              <p className="hero-description">
-                Enter a world beyond imagination. One
-                unexpected discovery will change the
-                future of humanity forever.
-              </p>
+              {discoverLoading ? (
+                <p>Loading trending movies...</p>
+              ) : trendingMovies.length === 0 ? (
+                <p>No trending movies available right now.</p>
+              ) : (
+                <div className="movie-grid">
+                  {trendingMovies.map((movie) => (
+                    <MovieCard
+                      key={`trending-${movie.id}`}
+                      movie={{
+                        ...movie,
+                        genre: getCategoryName(movie.category_id)
+                      }}
+                      onMoreInfo={handleMoreInfo}
+                      onAddToList={handleAddToList}
+                      isSaved={isMovieSaved(movie.id)}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
 
-              <div className="hero-buttons">
-                <button
-                  className="play-button"
-                  onClick={handlePlay}
-                >
-                  <Play size={19} fill="currentColor" />
-                  Play Now
-                </button>
+            {/* POPULAR TELUGU MOVIES - PHASE 5 */}
+            <section className="content-section" id="popular-telugu">
+              <div className="section-heading">
+                <div>
+                  <span className="section-label">TELUGU COLLECTION</span>
+                  <h2>Popular Telugu Movies</h2>
+                </div>
+                <span className="section-count">
+                  {popularTeluguMovies.length} Titles
+                </span>
+              </div>
 
+              {discoverLoading ? (
+                <p>Loading popular Telugu movies...</p>
+              ) : popularTeluguMovies.length === 0 ? (
+                <p>No popular Telugu movies available right now.</p>
+              ) : (
+                <div className="movie-grid">
+                  {popularTeluguMovies.map((movie) => (
+                    <MovieCard
+                      key={`telugu-${movie.id}`}
+                      movie={{
+                        ...movie,
+                        genre: getCategoryName(movie.category_id)
+                      }}
+                      onMoreInfo={handleMoreInfo}
+                      onAddToList={handleAddToList}
+                      isSaved={isMovieSaved(movie.id)}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {discoverError && (
+              <div className="home-notice">
+                <span>{discoverError}</span>
                 <button
-                  className="info-button"
-                  onClick={() =>
-                    setSelectedMovie({
-                      title: "Beyond the Unknown",
-                      genre: "Action • Adventure • Sci-Fi",
-                      rating: "9.2",
-                      description:
-                        "An epic science-fiction adventure about a discovery that changes humanity's future.",
-                      year: "2026",
-                      contentType: "ORIGINAL MOVIE"
-                    })
-                  }
+                  type="button"
+                  onClick={loadDiscoverMovies}
+                  disabled={discoverLoading}
                 >
-                  <Info size={19} />
-                  More Info
+                  Retry
                 </button>
               </div>
-            </div>
-          </div>
-        </section>
+            )}
 
-        {/* Movie Search */}
-        <section className="content-section" id="search">
-          <div className="section-heading">
-            <div>
-              <span className="section-label">
-                FIND YOUR NEXT WATCH
-              </span>
-              <h2>Search Movies</h2>
-            </div>
-          </div>
+            {/* RECOMMENDATIONS - PHASE 5 */}
 
-          <form className="movie-search" onSubmit={handleSearch}>
-            <div className="search-input">
-              <Search size={18} />
-
-              <input
-                type="text"
-                placeholder="Search movies by title..."
-                value={searchText}
-                onChange={(event) =>
-                  setSearchText(event.target.value)
-                }
-              />
-            </div>
-
-            <select
-              value={selectedYear}
-              onChange={(event) =>
-                setSelectedYear(event.target.value)
-              }
+            <section
+              className="content-section recommendations-section"
+              id="recommendations"
             >
-              <option value="">All Years</option>
-              <option value="2026">2026</option>
-              <option value="2025">2025</option>
-              <option value="2024">2024</option>
-            </select>
-
-            <button type="submit" disabled={searchLoading}>
-              <Search size={16} />
-              {searchLoading ? "Searching..." : "Search"}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleResetSearch}
-              disabled={searchLoading}
-            >
-              Reset
-            </button>
-          </form>
-        </section>
-
-        {/* Notifications */}
-        {notice && (
-          <div className="home-notice">
-            <span>{notice}</span>
-
-            <button onClick={() => setNotice("")}>
-              <X size={16} />
-            </button>
-          </div>
-        )}
-
-        {apiError && (
-          <div className="home-notice">
-            <span>{apiError}</span>
-
-            <button onClick={() => setApiError("")}>
-              <X size={16} />
-            </button>
-          </div>
-        )}
-
-        {/* Trending Movies and Filters */}
-        <section className="content-section" id="movies">
-          <div className="section-heading">
-            <div>
-              <span className="section-label">
-                DISCOVER
-              </span>
-              <h2>Trending Movies</h2>
-            </div>
-
-            <span className="section-count">
-              {movies.length} Titles
-            </span>
-          </div>
-
-          {/* Genre and Language Filters */}
-          <div className="movie-filters">
-            <select
-              value={selectedCategory}
-              onChange={(event) =>
-                setSelectedCategory(event.target.value)
-              }
-            >
-              <option value="">All Genres</option>
-
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={selectedLanguage}
-              onChange={(event) =>
-                setSelectedLanguage(event.target.value)
-              }
-            >
-              <option value="">All Languages</option>
-
-              {languages.map((language) => (
-                <option key={language.id} value={language.id}>
-                  {language.name}
-                </option>
-              ))}
-            </select>
-
-            <button
-              onClick={handleFilter}
-              disabled={loading}
-            >
-              Apply Filters
-            </button>
-          </div>
-
-          {loading || searchLoading ? (
-            <p>
-              {searchLoading
-                ? "Searching movies..."
-                : "Loading movies..."}
-            </p>
-          ) : movies.length === 0 ? (
-            <p>No published movies available yet.</p>
-          ) : (
-            <div className="movie-grid">
-              {movies.map((movie) => (
-                <MovieCard
-                  key={movie.id}
-                  movie={{
-                    ...movie,
-                    genre: getCategoryName(movie.category_id)
-                  }}
-                  onMoreInfo={handleMoreInfo}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Web Series */}
-        <section className="content-section" id="series">
-          <div className="section-heading">
-            <div>
-              <span className="section-label">
-                EXPLORE
-              </span>
-              <h2>Popular Web Series</h2>
-            </div>
-
-            <span className="section-count">
-              {series.length} Titles
-            </span>
-          </div>
-
-          {loading ? (
-            <p>Loading web series...</p>
-          ) : series.length === 0 ? (
-            <p>No published web series available yet.</p>
-          ) : (
-            <div className="movie-grid">
-              {series.map((item) => (
-                <MovieCard
-                  key={item.id}
-                  movie={item}
-                  onMoreInfo={handleMoreInfo}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Continue Watching */}
-        <section
-          className="content-section"
-          id="continue-watching"
-        >
-          <div className="section-heading">
-            <div>
-              <span className="section-label">
-                PICK UP WHERE YOU LEFT
-              </span>
-              <h2>Continue Watching</h2>
-            </div>
-          </div>
-
-          <div className="watching-grid">
-            {watching.map((item) => (
-              <article className="watching-card" key={item.id}>
-                <div className={`watching-poster ${item.color}`}>
-                  <PlayCircle size={43} />
+              <div className="section-heading">
+                <div>
+                  <span className="section-label">
+                    <Sparkles size={14} />
+                    PERSONALIZED FOR YOU
+                  </span>
+                  <h2>Recommended For You</h2>
                 </div>
 
-                <div className="watching-details">
-                  <h3>{item.title}</h3>
+                <button
+                  type="button"
+                  className="info-button"
+                  onClick={loadRecommendations}
+                  disabled={recommendationLoading}
+                >
+                  <RefreshCw size={15} />
+                  {recommendationLoading ? "Loading..." : "Refresh"}
+                </button>
+              </div>
 
-                  <div className="progress-track">
-                    <div
-                      className="progress-fill"
-                      style={{ width: `${item.progress}%` }}
+              {recommendationLoading ? (
+                <p>Finding movies you may enjoy...</p>
+              ) : recommendations.length === 0 ? (
+                <div className="empty-watchlist">
+                  <Sparkles size={40} />
+                  <h3>No recommendations available yet</h3>
+                  <p>
+                    Watch or rate some movies to help us personalize
+                    your recommendations.
+                  </p>
+                </div>
+              ) : (
+                <div className="movie-grid">
+                  {recommendations.map((movie) => (
+                    <div key={movie.id}>
+                      <MovieCard
+                        movie={{
+                          ...movie,
+                          genre: getCategoryName(movie.category_id)
+                        }}
+                        onMoreInfo={handleMoreInfo}
+                        onAddToList={handleAddToList}
+                        isSaved={isMovieSaved(movie.id)}
+                      />
+
+                      <div className="recommendation-reason">
+                        <Sparkles size={13} />
+                        <span>
+                          {movie.recommendation_reason}
+                        </span>
+
+                        {movie.average_rating > 0 && (
+                          <span>
+                            <Star size={12} fill="currentColor" />
+                            {movie.average_rating.toFixed(1)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* SEARCH */}
+
+            <section className="content-section" id="search">
+              <div className="section-heading">
+                <div>
+                  <span className="section-label">FIND YOUR NEXT WATCH</span>
+                  <h2>Search Movies</h2>
+                </div>
+              </div>
+
+              <form className="movie-search" onSubmit={handleSearch}>
+                <div className="search-input">
+                  <Search size={18} />
+                  <input
+                    type="text"
+                    placeholder="Search movies by title..."
+                    value={searchText}
+                    onChange={(event) =>
+                      setSearchText(event.target.value)
+                    }
+                  />
+                </div>
+
+                <select
+                  value={selectedYear}
+                  onChange={(event) =>
+                    setSelectedYear(event.target.value)
+                  }
+                >
+                  <option value="">All Years</option>
+                  <option value="2026">2026</option>
+                  <option value="2025">2025</option>
+                  <option value="2024">2024</option>
+                </select>
+
+                <button type="submit" disabled={searchLoading}>
+                  <Search size={16} />
+                  {searchLoading ? "Searching..." : "Search"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleResetSearch}
+                  disabled={searchLoading}
+                >
+                  Reset
+                </button>
+              </form>
+            </section>
+
+            {/* ALL MOVIES */}
+
+            <section className="content-section" id="movies">
+              <div className="section-heading">
+                <div>
+                  <span className="section-label">DISCOVER</span>
+                  <h2>All Movies</h2>
+                </div>
+
+                <span className="section-count">
+                  {movies.length} Titles
+                </span>
+              </div>
+
+              <div className="movie-filters">
+                <select
+                  value={selectedCategory}
+                  onChange={(event) =>
+                    setSelectedCategory(event.target.value)
+                  }
+                >
+                  <option value="">All Genres</option>
+
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={selectedLanguage}
+                  onChange={(event) =>
+                    setSelectedLanguage(event.target.value)
+                  }
+                >
+                  <option value="">All Languages</option>
+
+                  {languages.map((language) => (
+                    <option key={language.id} value={language.id}>
+                      {language.name}
+                    </option>
+                  ))}
+                </select>
+
+                <button onClick={handleFilter} disabled={loading}>
+                  Apply Filters
+                </button>
+              </div>
+
+              {loading || searchLoading ? (
+                <p>Loading movies...</p>
+              ) : movies.length === 0 ? (
+                <p>No published movies available yet.</p>
+              ) : (
+                <div className="movie-grid">
+                  {movies.map((movie) => (
+                    <MovieCard
+                      key={movie.id}
+                      movie={{
+                        ...movie,
+                        genre: getCategoryName(movie.category_id)
+                      }}
+                      onMoreInfo={handleMoreInfo}
+                      onAddToList={handleAddToList}
+                      isSaved={isMovieSaved(movie.id)}
                     />
-                  </div>
-
-                  <div className="watching-meta">
-                    <span>
-                      {item.progress}% completed
-                    </span>
-
-                    <span>
-                      <Clock size={12} />
-                      {item.duration}
-                    </span>
-                  </div>
+                  ))}
                 </div>
-              </article>
-            ))}
-          </div>
-        </section>
+              )}
+            </section>
 
-        {/* Footer */}
-        <footer className="ott-footer">
-          <h2>
-            ECHOES <span>OF THE NET</span>
-          </h2>
+            {/* WEB SERIES */}
 
-          <p>One World. Infinite Stories.</p>
+            <section className="content-section" id="series">
+              <div className="section-heading">
+                <div>
+                  <span className="section-label">EXPLORE</span>
+                  <h2>Popular Web Series</h2>
+                </div>
 
-          <p>
-            © 2026 Echoes Of The Net. All rights reserved.
-          </p>
-        </footer>
+                <span className="section-count">
+                  {series.length} Titles
+                </span>
+              </div>
+
+              {loading ? (
+                <p>Loading web series...</p>
+              ) : series.length === 0 ? (
+                <p>No published web series available yet.</p>
+              ) : (
+                <div className="movie-grid">
+                  {series.map((item) => (
+                    <MovieCard
+                      key={item.id}
+                      movie={item}
+                      onMoreInfo={handleMoreInfo}
+                      canWatchlist={false}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* CONTINUE WATCHING */}
+
+            <section
+              className="content-section"
+              id="continue-watching"
+            >
+              <div className="section-heading">
+                <div>
+                  <span className="section-label">
+                    PICK UP WHERE YOU LEFT
+                  </span>
+                  <h2>Continue Watching</h2>
+                </div>
+
+                <span className="section-count">
+                  {continueWatching.length} Titles
+                </span>
+              </div>
+
+              {historyLoading ? (
+                <p>Loading Continue Watching...</p>
+              ) : continueWatching.length === 0 ? (
+                <p>
+                  No watch progress yet. Play a movie to see it here.
+                </p>
+              ) : (
+                <div className="watching-grid">
+                  {continueWatching.map((entry) => {
+                    const movie = entry.movie;
+                    const seconds = entry.progress_seconds;
+
+                    return (
+                      <article
+                        className="watching-card"
+                        key={entry.movie_id}
+                      >
+                        <button
+                          type="button"
+                          className="watching-poster poster-blue"
+                          style={
+                            movie.poster_url
+                              ? {
+                                  backgroundImage: `linear-gradient(to top, rgba(0,0,0,0.75), rgba(0,0,0,0.1)), url("${movie.poster_url}")`,
+                                  backgroundSize: "cover",
+                                  backgroundPosition: "center"
+                                }
+                              : {}
+                          }
+                          onClick={() => handlePlay(movie)}
+                          aria-label={`Resume ${movie.title}`}
+                        >
+                          <PlayCircle size={43} />
+                        </button>
+
+                        <div className="watching-details">
+                          <h3>{movie.title || "Untitled"}</h3>
+                          <p>Last watched at {formatTime(seconds)}</p>
+
+                          <div className="watching-meta">
+                            <span>
+                              <Clock size={12} />
+                              {formatTime(seconds)} watched
+                            </span>
+
+                            <button
+                              type="button"
+                              disabled={historyBusy}
+                              onClick={() =>
+                                handleDeleteHistory(entry.movie_id)
+                              }
+                              title="Remove from Watch History"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            className="play-button"
+                            onClick={() => handlePlay(movie)}
+                          >
+                            <Play size={15} fill="currentColor" />
+                            Resume Watching
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* WATCH HISTORY */}
+
+            <section className="content-section" id="watch-history">
+              <div className="section-heading">
+                <div>
+                  <span className="section-label">YOUR ACTIVITY</span>
+                  <h2>Watch History</h2>
+                </div>
+
+                <span className="section-count">
+                  {watchHistory.length} Movies
+                </span>
+              </div>
+
+              {historyLoading ? (
+                <p>Loading Watch History...</p>
+              ) : watchHistory.length === 0 ? (
+                <p>Your watch history is empty.</p>
+              ) : (
+                <div className="watching-grid">
+                  {watchHistory.map((entry) => {
+                    const movie = entry.movie;
+
+                    return (
+                      <article
+                        className="watching-card"
+                        key={entry.movie_id}
+                      >
+                        <div className="watching-details">
+                          <h3>{movie.title || "Untitled"}</h3>
+
+                          <p>
+                            Watched: {formatTime(entry.progress_seconds)}
+                          </p>
+
+                          <div className="watching-meta">
+                            <button
+                              type="button"
+                              className="play-button"
+                              onClick={() => handlePlay(movie)}
+                            >
+                              <Play size={15} fill="currentColor" />
+                              Resume
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={historyBusy}
+                              onClick={() =>
+                                handleDeleteHistory(entry.movie_id)
+                              }
+                            >
+                              <Trash2 size={15} />
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* FOOTER */}
+
+            <footer className="ott-footer">
+              <h2>
+                ECHOES <span>OF THE NET</span>
+              </h2>
+
+              <p>One World. Infinite Stories.</p>
+              <p>© 2026 Echoes Of The Net. All rights reserved.</p>
+            </footer>
+          </>
+        )}
       </main>
 
-      {/* Movie Details Modal */}
+      {/* VIDEO PLAYER */}
+
+      {playerMovie && (
+        <div
+          className="movie-modal-backdrop"
+          onClick={closePlayer}
+        >
+          <div
+            className="movie-modal video-player-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              className="modal-close"
+              onClick={closePlayer}
+              aria-label="Close video player"
+            >
+              <X size={22} />
+            </button>
+
+            <h2>{playerMovie.title}</h2>
+
+            <video
+              ref={videoRef}
+              src={playerMovie.video_url}
+              controls
+              autoPlay
+              playsInline
+              style={{
+                width: "100%",
+                maxHeight: "65vh",
+                background: "#000",
+                borderRadius: "10px"
+              }}
+              onLoadedMetadata={handleVideoLoaded}
+              onTimeUpdate={handleVideoTimeUpdate}
+              onPause={handleVideoPause}
+            >
+              Your browser does not support HTML video.
+            </video>
+
+            <p>
+              Your playback position is saved automatically while
+              watching. Pause or close the player to save your latest
+              position.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* MOVIE DETAILS */}
+
       {selectedMovie && (
         <div
           className="movie-modal-backdrop"
@@ -775,15 +1757,11 @@ const handleMoreInfo = async (movie) => {
               />
             )}
 
-            <span className="section-label">
-              EON CONTENT
-            </span>
-
+            <span className="section-label">EON CONTENT</span>
             <h2>{selectedMovie.title || "Untitled"}</h2>
 
             <p className="modal-meta">
-              {selectedMovie.contentType || "ORIGINAL MOVIE"}
-              {" • "}
+              ORIGINAL MOVIE •{" "}
               {selectedMovie.release_year ||
                 selectedMovie.year ||
                 "Year not available"}
@@ -794,15 +1772,12 @@ const handleMoreInfo = async (movie) => {
             ) : (
               <>
                 <p className="modal-description">
-                  {selectedMovie.description ||
-                    "No description available."}
+                  {selectedMovie.description || "No description available."}
                 </p>
 
                 <p>
                   <strong>Release Year:</strong>{" "}
-                  {selectedMovie.release_year ||
-                    selectedMovie.year ||
-                    "N/A"}
+                  {selectedMovie.release_year || selectedMovie.year || "N/A"}
                 </p>
 
                 <p>
@@ -816,23 +1791,120 @@ const handleMoreInfo = async (movie) => {
                 </p>
 
                 <p>
-                  <strong>Movie ID:</strong>{" "}
-                  {selectedMovie.id || "N/A"}
+                  <strong>Movie ID:</strong> {selectedMovie.id || "N/A"}
                 </p>
               </>
             )}
 
-            {notice && (
-              <p className="error-message">{notice}</p>
+            {selectedMovie.id && (
+              <div className="movie-feedback">
+                <h3>Movie Ratings & Reviews</h3>
+
+                <div className="rating-summary">
+                  <Star size={20} fill="currentColor" />
+
+                  <strong>
+                    {ratingsData?.average_rating != null
+                      ? Number(ratingsData.average_rating).toFixed(1)
+                      : "0.0"}
+                  </strong>
+
+                  <span>
+                    ({ratingsData?.total_ratings || 0} ratings)
+                  </span>
+                </div>
+
+                <h4>Rate this Movie</h4>
+
+                <div className="star-selector">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      type="button"
+                      key={star}
+                      onClick={() => setSelectedRating(star)}
+                      aria-label={`Rate ${star} stars`}
+                      style={{
+                        color:
+                          star <= selectedRating ? "#f5b50a" : "#777",
+                        background: "transparent",
+                        border: "none",
+                        cursor: "pointer"
+                      }}
+                    >
+                      <Star
+                        size={28}
+                        fill={
+                          star <= selectedRating
+                            ? "currentColor"
+                            : "none"
+                        }
+                      />
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  className="play-button"
+                  onClick={handleSubmitRating}
+                  disabled={ratingSubmitting}
+                >
+                  {ratingSubmitting ? "Submitting..." : "Submit Rating"}
+                </button>
+
+                <h4>Write a Review</h4>
+
+                <textarea
+                  value={reviewText}
+                  onChange={(event) => setReviewText(event.target.value)}
+                  placeholder="Share your thoughts about this movie..."
+                  maxLength={2000}
+                  rows={4}
+                />
+
+                <button
+                  className="play-button"
+                  onClick={handleSubmitReview}
+                  disabled={reviewSubmitting}
+                >
+                  {reviewSubmitting ? "Submitting..." : "Submit Review"}
+                </button>
+
+                <h4>Customer Reviews</h4>
+
+                {reviewsData.length === 0 ? (
+                  <p>No reviews yet. Be the first to review!</p>
+                ) : (
+                  reviewsData.map((review) => (
+                    <div className="movie-review" key={review.id}>
+                      <strong>User #{review.user_id}</strong>
+                      <p>{review.review_text}</p>
+
+                      {review.created_at && (
+                        <small>
+                          {new Date(review.created_at).toLocaleDateString()}
+                        </small>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
             )}
 
-            <button
-              className="play-button"
-              onClick={handlePlay}
-            >
-              <Play size={17} fill="currentColor" />
-              Play Now
-            </button>
+            {notice && <p className="error-message">{notice}</p>}
+
+            {selectedMovie.video_url && (
+              <button
+                className="play-button"
+                onClick={() => {
+                  const movieToPlay = selectedMovie;
+                  closeDetails();
+                  handlePlay(movieToPlay);
+                }}
+              >
+                <Play size={17} fill="currentColor" />
+                Play Now
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -1,7 +1,7 @@
 
 from sqlalchemy import (
     Column, Integer, String, Text, Boolean,
-    ForeignKey, DateTime, BigInteger
+    ForeignKey, DateTime, BigInteger, UniqueConstraint
 )
 from sqlalchemy.sql import func
 
@@ -118,3 +118,55 @@ class WatchHistory(Base):
 
     watched_at = Column(DateTime(timezone=True), server_default=func.now())
     progress_seconds = Column(Integer, default=0)
+
+# 9. MOVIE RATINGS
+class MovieRating(Base):
+    __tablename__ = "movie_ratings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    movie_id = Column(Integer, ForeignKey("movies.id"))
+    user_id = Column(Integer, ForeignKey("users.id"))
+    rating = Column(Integer, nullable=False)
+
+# 10. MOVIE REVIEWS
+class MovieReview(Base):
+    __tablename__ = "movie_reviews"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    movie_id = Column(Integer, ForeignKey("movies.id"), nullable=False)
+    review_text = Column(Text, nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+# 11. USER WATCHLIST (MY LIST)
+class Watchlist(Base):
+    __tablename__ = "watchlists"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id"),
+        nullable=False
+    )
+
+    movie_id = Column(
+        Integer,
+        ForeignKey("movies.id"),
+        nullable=False
+    )
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "movie_id",
+            name="unique_user_movie_watchlist"
+        ),
+    )

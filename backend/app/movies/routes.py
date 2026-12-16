@@ -1,9 +1,32 @@
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
-from app.models import Movie, WebSeries, Language, Category
+
 from app.database import get_db
-from app.models import Movie, WebSeries
+
+from app.schemas import (
+    MovieReviewCreate,
+    MovieRatingCreate,
+    WatchProgressCreate
+)
+
+from app.models import (
+    Movie,
+    WebSeries,
+    Language,
+    Category,
+    MovieRating,
+    MovieReview,
+    User,
+    WatchHistory,
+    Watchlist
+)
+
+from app.auth.routes import get_current_user
+
 
 router = APIRouter(
     prefix="/api",
@@ -11,40 +34,50 @@ router = APIRouter(
 )
 
 
-# GET ALL PUBLISHED MOVIES
+# ==========================================
+# HELPER: MOVIE RESPONSE
+# ==========================================
+
+def movie_response(movie):
+    return {
+        "id": movie.id,
+        "title": movie.title,
+        "description": movie.description,
+        "poster_url": movie.poster_url,
+        "video_url": movie.video_url,
+        "release_year": movie.release_year,
+        "language_id": movie.language_id,
+        "category_id": movie.category_id
+    }
+
+
+# ==========================================
+# 1. GET ALL PUBLISHED MOVIES
+# ==========================================
+
 @router.get("/movies/")
 def get_movies(db: Session = Depends(get_db)):
+
     movies = (
         db.query(Movie)
-        .filter(Movie.is_published == True)
+        .filter(Movie.is_published.is_(True))
         .order_by(Movie.id.desc())
         .all()
     )
 
-    return [
-        {
-            "id": movie.id,
-            "title": movie.title,
-            "description": movie.description,
-            "poster_url": movie.poster_url,
-            "video_url": movie.video_url,
-            "release_year": movie.release_year,
-            "language_id": movie.language_id,
-            "category_id": movie.category_id
-        }
-        for movie in movies
-    ]
+    return [movie_response(movie) for movie in movies]
 
 
+# ==========================================
+# 2. GET ALL PUBLISHED WEB SERIES
+# ==========================================
 
-
-
-# GET ALL PUBLISHED WEB SERIES
 @router.get("/web-series/")
 def get_web_series(db: Session = Depends(get_db)):
+
     series = (
         db.query(WebSeries)
-        .filter(WebSeries.is_published == True)
+        .filter(WebSeries.is_published.is_(True))
         .order_by(WebSeries.id.desc())
         .all()
     )
@@ -62,15 +95,19 @@ def get_web_series(db: Session = Depends(get_db)):
     ]
 
 
-# SEARCH ROUTE FIRST
+# ==========================================
+# 3. SEARCH MOVIES
+# ==========================================
+
 @router.get("/movies/search")
 def search_movies(
     title: str = "",
-    year: int = None,
+    year: Optional[int] = None,
     db: Session = Depends(get_db)
 ):
+
     query = db.query(Movie).filter(
-        Movie.is_published == True
+        Movie.is_published.is_(True)
     )
 
     if title.strip():
@@ -85,76 +122,809 @@ def search_movies(
 
     movies = query.order_by(Movie.id.desc()).all()
 
-    return [
-        {
-            "id": movie.id,
-            "title": movie.title,
-            "description": movie.description,
-            "poster_url": movie.poster_url,
-            "release_year": movie.release_year,
-            "language_id": movie.language_id,
-            "category_id": movie.category_id
-        }
-        for movie in movies
-    ]
+    return [movie_response(movie) for movie in movies]
 
 
-# MOVIE DETAILS ROUTE AFTER SEARCH
-@router.get("/movies/{movie_id}")
-def get_movie(movie_id: int, db: Session = Depends(get_db)):
-    # Keep your existing movie details code here
-    ...
+# ==========================================
+# 4. GET MOVIE FILTER OPTIONS
+# ==========================================
 
-# GET FILTER OPTIONS
 @router.get("/movie-filters/")
 def get_movie_filters(db: Session = Depends(get_db)):
+
     languages = db.query(Language).order_by(Language.name).all()
     categories = db.query(Category).order_by(Category.name).all()
 
     return {
         "languages": [
-            {"id": item.id, "name": item.name, "code": item.code}
+            {
+                "id": item.id,
+                "name": item.name,
+                "code": item.code
+            }
             for item in languages
         ],
         "categories": [
-            {"id": item.id, "name": item.name}
+            {
+                "id": item.id,
+                "name": item.name
+            }
             for item in categories
         ]
     }
 
 
-# FILTER MOVIES BY GENRE AND LANGUAGE
+# ==========================================
+# 5. FILTER MOVIES
+# ==========================================
+
 @router.get("/movies/filter/")
 def filter_movies(
-    category_id: int = None,
-    language_id: int = None,
+    category_id: Optional[int] = None,
+    language_id: Optional[int] = None,
     db: Session = Depends(get_db)
 ):
+
     query = db.query(Movie).filter(
-        Movie.is_published == True
+        Movie.is_published.is_(True)
     )
 
     if category_id is not None:
-        query = query.filter(
-            Movie.category_id == category_id
-        )
+        query = query.filter(Movie.category_id == category_id)
 
     if language_id is not None:
-        query = query.filter(
-            Movie.language_id == language_id
-        )
+        query = query.filter(Movie.language_id == language_id)
 
     movies = query.order_by(Movie.id.desc()).all()
 
-    return [
-        {
-            "id": movie.id,
-            "title": movie.title,
-            "description": movie.description,
-            "poster_url": movie.poster_url,
-            "release_year": movie.release_year,
-            "language_id": movie.language_id,
-            "category_id": movie.category_id
+    return [movie_response(movie) for movie in movies]
+
+
+# ==========================================
+# PHASE 5 - TRENDING MOVIES
+# ==========================================
+
+@router.get("/movies/trending")
+def get_trending_movies(
+    limit: int = 20,
+    db: Session = Depends(get_db)
+):
+    limit = max(1, min(limit, 50))
+
+    # Count watch-history records for each movie
+    views_subquery = (
+        db.query(
+            WatchHistory.movie_id.label("movie_id"),
+            func.count(WatchHistory.id).label("total_views")
+        )
+        .filter(WatchHistory.movie_id.isnot(None))
+        .group_by(WatchHistory.movie_id)
+        .subquery()
+    )
+
+    # Calculate average rating and total ratings
+    ratings_subquery = (
+        db.query(
+            MovieRating.movie_id.label("movie_id"),
+            func.avg(MovieRating.rating).label("average_rating"),
+            func.count(MovieRating.id).label("total_ratings")
+        )
+        .group_by(MovieRating.movie_id)
+        .subquery()
+    )
+
+    rows = (
+        db.query(
+            Movie,
+            func.coalesce(
+                views_subquery.c.total_views, 0
+            ).label("total_views"),
+            func.coalesce(
+                ratings_subquery.c.average_rating, 0
+            ).label("average_rating"),
+            func.coalesce(
+                ratings_subquery.c.total_ratings, 0
+            ).label("total_ratings")
+        )
+        .outerjoin(
+            views_subquery,
+            Movie.id == views_subquery.c.movie_id
+        )
+        .outerjoin(
+            ratings_subquery,
+            Movie.id == ratings_subquery.c.movie_id
+        )
+        .filter(Movie.is_published.is_(True))
+        .order_by(
+            func.coalesce(
+                views_subquery.c.total_views, 0
+            ).desc(),
+            func.coalesce(
+                ratings_subquery.c.average_rating, 0
+            ).desc(),
+            Movie.id.desc()
+        )
+        .limit(limit)
+        .all()
+    )
+
+    result = []
+
+    for movie, total_views, average_rating, total_ratings in rows:
+        item = movie_response(movie)
+        item["total_views"] = int(total_views)
+        item["average_rating"] = round(float(average_rating), 1)
+        item["total_ratings"] = int(total_ratings)
+        result.append(item)
+
+    return {
+        "total": len(result),
+        "movies": result
+    }
+
+
+# ==========================================
+# PHASE 5 - POPULAR TELUGU MOVIES
+# ==========================================
+
+@router.get("/movies/popular-telugu")
+def get_popular_telugu_movies(
+    limit: int = 20,
+    db: Session = Depends(get_db)
+):
+    limit = max(1, min(limit, 50))
+
+    # Count movie watch-history records
+    views_subquery = (
+        db.query(
+            WatchHistory.movie_id.label("movie_id"),
+            func.count(WatchHistory.id).label("total_views")
+        )
+        .filter(WatchHistory.movie_id.isnot(None))
+        .group_by(WatchHistory.movie_id)
+        .subquery()
+    )
+
+    # Calculate movie ratings
+    ratings_subquery = (
+        db.query(
+            MovieRating.movie_id.label("movie_id"),
+            func.avg(MovieRating.rating).label("average_rating"),
+            func.count(MovieRating.id).label("total_ratings")
+        )
+        .group_by(MovieRating.movie_id)
+        .subquery()
+    )
+
+    rows = (
+        db.query(
+            Movie,
+            func.coalesce(
+                views_subquery.c.total_views, 0
+            ).label("total_views"),
+            func.coalesce(
+                ratings_subquery.c.average_rating, 0
+            ).label("average_rating"),
+            func.coalesce(
+                ratings_subquery.c.total_ratings, 0
+            ).label("total_ratings")
+        )
+        .join(
+            Language,
+            Movie.language_id == Language.id
+        )
+        .outerjoin(
+            views_subquery,
+            Movie.id == views_subquery.c.movie_id
+        )
+        .outerjoin(
+            ratings_subquery,
+            Movie.id == ratings_subquery.c.movie_id
+        )
+        .filter(
+            Movie.is_published.is_(True),
+            (
+                func.lower(Language.name).like("%telugu%")
+                | func.lower(Language.code).in_(["te", "tel"])
+            )
+        )
+        .order_by(
+            func.coalesce(
+                views_subquery.c.total_views, 0
+            ).desc(),
+            func.coalesce(
+                ratings_subquery.c.average_rating, 0
+            ).desc(),
+            Movie.id.desc()
+        )
+        .limit(limit)
+        .all()
+    )
+
+    result = []
+
+    for movie, total_views, average_rating, total_ratings in rows:
+        item = movie_response(movie)
+        item["total_views"] = int(total_views)
+        item["average_rating"] = round(float(average_rating), 1)
+        item["total_ratings"] = int(total_ratings)
+        item["language"] = "Telugu"
+        result.append(item)
+
+    return {
+        "total": len(result),
+        "movies": result
+    }
+
+
+# ==========================================
+# 6. GET MOVIE DETAILS
+# KEEP THIS AFTER PHASE 5 STATIC ROUTES
+# ==========================================
+
+@router.get("/movies/{movie_id}")
+def get_movie(
+    movie_id: int,
+    db: Session = Depends(get_db)
+):
+    movie = db.query(Movie).filter(
+        Movie.id == movie_id,
+        Movie.is_published.is_(True)
+    ).first()
+
+    if movie is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Movie not found"
+        )
+
+    response = movie_response(movie)
+    response["is_published"] = movie.is_published
+
+    return response
+
+
+# ==========================================
+# 7. SUBMIT OR UPDATE MOVIE REVIEW
+# ==========================================
+
+@router.post("/movies/{movie_id}/review")
+def submit_movie_review(
+    movie_id: int,
+    data: MovieReviewCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+
+    movie = db.query(Movie).filter(
+        Movie.id == movie_id,
+        Movie.is_published.is_(True)
+    ).first()
+
+    if movie is None:
+        raise HTTPException(404, "Movie not found")
+
+    review = db.query(MovieReview).filter(
+        MovieReview.movie_id == movie_id,
+        MovieReview.user_id == user.id
+    ).first()
+
+    if review:
+        review.review_text = data.review_text
+        message = "Review updated successfully"
+    else:
+        review = MovieReview(
+            movie_id=movie_id,
+            user_id=user.id,
+            review_text=data.review_text
+        )
+        db.add(review)
+        message = "Review submitted successfully"
+
+    db.commit()
+    db.refresh(review)
+
+    return {
+        "message": message,
+        "movie_id": movie_id,
+        "user_id": user.id,
+        "review": review.review_text
+    }
+
+
+# ==========================================
+# 8. GET MOVIE RATINGS
+# ==========================================
+
+@router.get("/movies/{movie_id}/ratings")
+def get_movie_ratings(
+    movie_id: int,
+    db: Session = Depends(get_db)
+):
+
+    movie = db.query(Movie).filter(
+        Movie.id == movie_id,
+        Movie.is_published.is_(True)
+    ).first()
+
+    if movie is None:
+        raise HTTPException(404, "Movie not found")
+
+    ratings = db.query(MovieRating).filter(
+        MovieRating.movie_id == movie_id
+    ).all()
+
+    total = len(ratings)
+
+    average = (
+        round(sum(item.rating for item in ratings) / total, 1)
+        if total else 0
+    )
+
+    return {
+        "movie_id": movie_id,
+        "total_ratings": total,
+        "average_rating": average,
+        "ratings": [
+            {
+                "user_id": item.user_id,
+                "rating": item.rating
+            }
+            for item in ratings
+        ]
+    }
+
+
+# ==========================================
+# 9. GET MOVIE REVIEWS
+# ==========================================
+
+@router.get("/movies/{movie_id}/reviews")
+def get_movie_reviews(
+    movie_id: int,
+    db: Session = Depends(get_db)
+):
+
+    movie = db.query(Movie).filter(
+        Movie.id == movie_id,
+        Movie.is_published.is_(True)
+    ).first()
+
+    if movie is None:
+        raise HTTPException(404, "Movie not found")
+
+    reviews = (
+        db.query(MovieReview)
+        .filter(MovieReview.movie_id == movie_id)
+        .order_by(MovieReview.id.desc())
+        .all()
+    )
+
+    return {
+        "movie_id": movie_id,
+        "total_reviews": len(reviews),
+        "reviews": [
+            {
+                "id": item.id,
+                "user_id": item.user_id,
+                "review_text": item.review_text,
+                "created_at": item.created_at
+            }
+            for item in reviews
+        ]
+    }
+
+
+# ==========================================
+# 10. SUBMIT OR UPDATE MOVIE RATING
+# ==========================================
+
+@router.post("/movies/{movie_id}/rating")
+def submit_movie_rating(
+    movie_id: int,
+    data: MovieRatingCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+
+    movie = db.query(Movie).filter(
+        Movie.id == movie_id,
+        Movie.is_published.is_(True)
+    ).first()
+
+    if movie is None:
+        raise HTTPException(404, "Movie not found")
+
+    rating = db.query(MovieRating).filter(
+        MovieRating.movie_id == movie_id,
+        MovieRating.user_id == user.id
+    ).first()
+
+    if rating:
+        rating.rating = data.rating
+        message = "Rating updated successfully"
+    else:
+        rating = MovieRating(
+            movie_id=movie_id,
+            user_id=user.id,
+            rating=data.rating
+        )
+        db.add(rating)
+        message = "Rating submitted successfully"
+
+    db.commit()
+    db.refresh(rating)
+
+    return {
+        "message": message,
+        "movie_id": movie_id,
+        "user_id": user.id,
+        "rating": rating.rating
+    }
+
+
+
+# ==========================================
+# 11. PERSONALIZED MOVIE RECOMMENDATIONS
+# ==========================================
+
+@router.get("/recommendations/movies/")
+def get_movie_recommendations(
+    limit: int = 20,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+    # Keep the requested result size within safe limits.
+    limit = max(1, min(limit, 50))
+
+    # Get the user's watched movie IDs.
+    watched_ids = {
+        row[0]
+        for row in db.query(WatchHistory.movie_id)
+        .filter(
+            WatchHistory.user_id == user.id,
+            WatchHistory.movie_id.isnot(None)
+        )
+        .all()
+    }
+
+    # Get movies rated 4 or 5 by this user.
+    highly_rated_ids = {
+        row[0]
+        for row in db.query(MovieRating.movie_id)
+        .filter(
+            MovieRating.user_id == user.id,
+            MovieRating.rating >= 4
+        )
+        .all()
+    }
+
+    # Build category and language preferences.
+    preferred_categories = {}
+    preferred_languages = {}
+
+    preference_movie_ids = watched_ids | highly_rated_ids
+
+    if preference_movie_ids:
+        preference_movies = (
+            db.query(Movie)
+            .filter(Movie.id.in_(preference_movie_ids))
+            .all()
+        )
+
+        for movie in preference_movies:
+            # Highly rated movies receive extra preference.
+            weight = 3 if movie.id in highly_rated_ids else 1
+
+            if movie.category_id:
+                preferred_categories[movie.category_id] = (
+                    preferred_categories.get(movie.category_id, 0)
+                    + weight
+                )
+
+            if movie.language_id:
+                preferred_languages[movie.language_id] = (
+                    preferred_languages.get(movie.language_id, 0)
+                    + weight
+                )
+
+    # Calculate average ratings for published movies.
+    rating_data = (
+        db.query(
+            MovieRating.movie_id,
+            func.avg(MovieRating.rating).label("average_rating"),
+            func.count(MovieRating.id).label("total_ratings")
+        )
+        .group_by(MovieRating.movie_id)
+        .all()
+    )
+
+    rating_map = {
+        row.movie_id: {
+            "average_rating": round(float(row.average_rating), 1),
+            "total_ratings": row.total_ratings
         }
-        for movie in movies
-    ]
+        for row in rating_data
+    }
+
+    # Fetch published movies not already watched or highly rated.
+    excluded_ids = watched_ids | highly_rated_ids
+
+    query = db.query(Movie).filter(
+        Movie.is_published.is_(True)
+    )
+
+    if excluded_ids:
+        query = query.filter(~Movie.id.in_(excluded_ids))
+
+    candidate_movies = query.all()
+
+    recommendations = []
+
+    for movie in candidate_movies:
+        movie_rating = rating_map.get(
+            movie.id,
+            {"average_rating": 0, "total_ratings": 0}
+        )
+
+        category_score = preferred_categories.get(
+            movie.category_id, 0
+        )
+
+        language_score = preferred_languages.get(
+            movie.language_id, 0
+        )
+
+        average_rating = movie_rating["average_rating"]
+
+        # Personalized score.
+        score = (
+            category_score * 3
+            + language_score
+            + average_rating
+        )
+
+        if category_score > 0:
+            reason = "Based on your preferred category"
+        elif language_score > 0:
+            reason = "Based on your preferred language"
+        elif average_rating > 0:
+            reason = "Popular with other viewers"
+        else:
+            reason = "Recommended for you"
+
+        item = movie_response(movie)
+        item["average_rating"] = average_rating
+        item["total_ratings"] = movie_rating["total_ratings"]
+        item["recommendation_reason"] = reason
+        item["recommendation_score"] = round(score, 2)
+
+        recommendations.append(item)
+
+    # Sort by recommendation score, then average rating.
+    recommendations.sort(
+        key=lambda item: (
+            item["recommendation_score"],
+            item["average_rating"],
+            item["total_ratings"]
+        ),
+        reverse=True
+    )
+
+    return {
+        "total": min(len(recommendations), limit),
+        "recommendations": recommendations[:limit]
+    }
+
+# ==========================================
+# 12. GET USER WATCH HISTORY
+# ==========================================
+
+@router.get("/watch-history/")
+def get_watch_history(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+
+    records = (
+        db.query(WatchHistory, Movie)
+        .join(Movie, WatchHistory.movie_id == Movie.id)
+        .filter(
+            WatchHistory.user_id == user.id,
+            Movie.is_published.is_(True)
+        )
+        .order_by(WatchHistory.watched_at.desc())
+        .all()
+    )
+
+    result = []
+
+    for history, movie in records:
+        item = movie_response(movie)
+        item["progress_seconds"] = history.progress_seconds
+        item["watched_at"] = history.watched_at
+        result.append(item)
+
+    return {
+        "total": len(result),
+        "history": result
+    }
+
+
+# ==========================================
+# 13. GET CONTINUE WATCHING
+# ==========================================
+
+@router.get("/watch-history/continue-watching")
+def get_continue_watching(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+
+    records = (
+        db.query(WatchHistory, Movie)
+        .join(Movie, WatchHistory.movie_id == Movie.id)
+        .filter(
+            WatchHistory.user_id == user.id,
+            Movie.is_published.is_(True),
+            WatchHistory.progress_seconds > 0
+        )
+        .order_by(WatchHistory.watched_at.desc())
+        .all()
+    )
+
+    result = []
+
+    for history, movie in records:
+        item = movie_response(movie)
+        item["progress_seconds"] = history.progress_seconds
+        item["watched_at"] = history.watched_at
+        result.append(item)
+
+    return {
+        "total": len(result),
+        "continue_watching": result
+    }
+
+
+# ==========================================
+# 14. DELETE WATCH HISTORY
+# ==========================================
+
+@router.delete("/watch-history/{movie_id}")
+def delete_watch_history(
+    movie_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+
+    history = db.query(WatchHistory).filter(
+        WatchHistory.user_id == user.id,
+        WatchHistory.movie_id == movie_id
+    ).first()
+
+    if history is None:
+        raise HTTPException(404, "Watch history not found")
+
+    db.delete(history)
+    db.commit()
+
+    return {
+        "message": "Watch history deleted successfully",
+        "movie_id": movie_id
+    }
+
+
+# ==========================================
+# 15. ADD MOVIE TO WATCHLIST
+# ==========================================
+
+@router.post("/watchlist/{movie_id}")
+def add_to_watchlist(
+    movie_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+
+    movie = db.query(Movie).filter(
+        Movie.id == movie_id,
+        Movie.is_published.is_(True)
+    ).first()
+
+    if movie is None:
+        raise HTTPException(404, "Movie not found")
+
+    existing = db.query(Watchlist).filter(
+        Watchlist.user_id == user.id,
+        Watchlist.movie_id == movie_id
+    ).first()
+
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail="Movie already exists in your watchlist"
+        )
+
+    item = Watchlist(
+        user_id=user.id,
+        movie_id=movie_id
+    )
+
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+
+    return {
+        "message": "Movie added to My List successfully",
+        "watchlist_id": item.id,
+        "movie_id": movie_id,
+        "created_at": item.created_at
+    }
+
+
+# ==========================================
+# 16. GET USER WATCHLIST
+# ==========================================
+
+@router.get("/watchlist/")
+def get_my_watchlist(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+
+    records = (
+        db.query(Watchlist, Movie)
+        .join(Movie, Watchlist.movie_id == Movie.id)
+        .filter(
+            Watchlist.user_id == user.id,
+            Movie.is_published.is_(True)
+        )
+        .order_by(Watchlist.created_at.desc())
+        .all()
+    )
+
+    result = []
+
+    for item, movie in records:
+        movie_data = movie_response(movie)
+
+        movie_data["watchlist_id"] = item.id
+        movie_data["created_at"] = item.created_at
+
+        result.append(movie_data)
+
+    return {
+        "total": len(result),
+        "watchlist": result
+    }
+
+
+# ==========================================
+# 17. REMOVE MOVIE FROM WATCHLIST
+# ==========================================
+
+@router.delete("/watchlist/{movie_id}")
+def remove_from_watchlist(
+    movie_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+
+    item = db.query(Watchlist).filter(
+        Watchlist.user_id == user.id,
+        Watchlist.movie_id == movie_id
+    ).first()
+
+    if item is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Movie not found in your watchlist"
+        )
+
+    db.delete(item)
+    db.commit()
+
+    return {
+        "message": "Movie removed from My List successfully",
+        "movie_id": movie_id
+    }

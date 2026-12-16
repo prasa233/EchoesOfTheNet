@@ -758,3 +758,213 @@
     width: 100%;
   }
 }
+
+/* MOVIE RATINGS AND REVIEWS */
+
+.movie-feedback {
+  margin-top: 30px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.movie-feedback h3 {
+  font-size: 22px;
+  margin-bottom: 15px;
+}
+
+.movie-feedback h4 {
+  margin: 22px 0 12px;
+  font-size: 16px;
+}
+
+.rating-summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #f5b50a;
+  margin-bottom: 15px;
+}
+
+.rating-summary strong {
+  font-size: 23px;
+}
+
+.rating-summary span {
+  color: #aaa;
+  font-size: 13px;
+}
+
+.star-selector {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 15px;
+}
+
+.movie-feedback textarea {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #444;
+  border-radius: 9px;
+  background: #1b1b1b;
+  color: white;
+  resize: vertical;
+  font: inherit;
+  margin-bottom: 12px;
+  box-sizing: border-box;
+}
+
+.movie-feedback textarea:focus {
+  outline: none;
+  border-color: #e50914;
+}
+
+.movie-feedback button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.movie-review {
+  padding: 15px;
+  margin: 12px 0;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 9px;
+}
+
+.movie-review p {
+  margin: 8px 0;
+  color: #ddd;
+  line-height: 1.6;
+}
+
+.movie-review small {
+  color: #999;
+}
+
+/* WATCHLIST BUTTON */
+
+.watchlist-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px;
+  margin-top: 12px;
+  border: 1px solid #e50914;
+  border-radius: 7px;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  transition: 0.3s ease;
+}
+
+.watchlist-btn:hover {
+  background: #e50914;
+}
+
+.watchlist-btn.saved {
+  background: #252525;
+  border-color: #555;
+  color: #f5b50a;
+  cursor: default;
+}
+
+.watchlist-btn.remove {
+  background: #e50914;
+  border-color: #e50914;
+}
+
+.watchlist-btn.remove:hover {
+  background: #b20710;
+}
+
+.watchlist-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* MY LIST PAGE */
+
+.my-list-page {
+  min-height: 65vh;
+  padding-top: 110px;
+}
+
+.empty-watchlist {
+  min-height: 350px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #aaa;
+  gap: 15px;
+}
+
+.empty-watchlist h3 {
+  color: white;
+  font-size: 24px;
+}
+
+.empty-watchlist p {
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.empty-watchlist svg {
+  color: #e50914;
+}
+
+/* =========================================
+   PHASE 5 - MOVIE RECOMMENDATIONS
+========================================= */
+
+.recommendations-section .section-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.recommendations-section .section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.recommendation-reason {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 9px 10px;
+  color: #d6c7ff;
+  font-size: 12px;
+}
+
+.recommendation-reason span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.recommendation-reason span:last-child {
+  margin-left: auto;
+  color: #f5b50a;
+}
+
+.recommendations-section .movie-grid > div {
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .recommendations-section .section-heading {
+    align-items: flex-start;
+  }
+
+  .recommendation-reason {
+    font-size: 11px;
+  }
+}

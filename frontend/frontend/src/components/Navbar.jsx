@@ -1,10 +1,13 @@
+
 import "./Navbar.css";
 import { useState } from "react";
+
 import {
   Home,
   Film,
   Tv,
   Clapperboard,
+  Bookmark,
   Search,
   User,
   LogOut,
@@ -12,13 +15,14 @@ import {
   X
 } from "lucide-react";
 
-function Navbar({ user, onLogout, onNavigate }) {
+function Navbar({ user, onLogout, onNavigate, activePage = "Home" }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const navItems = [
     { name: "Home", icon: Home },
     { name: "Movies", icon: Film },
     { name: "Web Series", icon: Tv },
+    { name: "My List", icon: Bookmark },
     { name: "Reels", icon: Clapperboard }
   ];
 
@@ -46,7 +50,7 @@ function Navbar({ user, onLogout, onNavigate }) {
             <button
               key={item.name}
               className={`nav-link ${
-                item.name === "Home" ? "active" : ""
+                activePage === item.name ? "active" : ""
               }`}
               onClick={() => {
                 onNavigate?.(item.name);
@@ -74,10 +78,7 @@ function Navbar({ user, onLogout, onNavigate }) {
           <span>{user?.username || "Viewer"}</span>
         </div>
 
-        <button
-          className="logout-btn"
-          onClick={onLogout}
-        >
+        <button className="logout-btn" onClick={onLogout}>
           <LogOut size={17} />
           <span>Logout</span>
         </button>

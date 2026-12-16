@@ -1,15 +1,21 @@
 
 from app.database import Base, engine, SessionLocal
 from app.models import (
-    User, Language, Category, Movie,
-    WebSeries, Episode, Video, WatchHistory
+    User,
+    Language,
+    Category,
+    Movie,
+    WebSeries,
+    Episode,
+    Video,
+    WatchHistory,
+    MovieRating,
+    MovieReview,
+    Watchlist
 )
-
-# Create all 8 tables
 Base.metadata.create_all(bind=engine)
 
 print("All database tables created successfully!")
-
 # Insert default languages and categories
 db = SessionLocal()
 
