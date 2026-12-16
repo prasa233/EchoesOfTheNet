@@ -11,7 +11,8 @@ from app.models import (
     WatchHistory,
     MovieRating,
     MovieReview,
-    Watchlist
+    Watchlist,
+    Notification
 )
 Base.metadata.create_all(bind=engine)
 

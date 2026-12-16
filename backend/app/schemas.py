@@ -1,6 +1,6 @@
 
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
-
+from datetime import datetime
 
 class UserRegister(BaseModel):
     username: str = Field(min_length=3, max_length=100)
@@ -35,7 +35,26 @@ class MovieReviewCreate(BaseModel):
 class WatchProgressCreate(BaseModel):
     movie_id: int = Field(gt=0)
     progress_seconds: int = Field(ge=0)
-    
+
 class EpisodeProgressCreate(BaseModel):
     episode_id: int = Field(gt=0)
     progress_seconds: int = Field(ge=0)
+
+# 12. NOTIFICATION SCHEMAS
+
+class NotificationCreate(BaseModel):
+    title: str
+    message: str
+    notification_type: str = "general"
+
+
+class NotificationResponse(BaseModel):
+    id: int
+    user_id: int
+    title: str
+    message: str
+    notification_type: str
+    is_read: bool
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

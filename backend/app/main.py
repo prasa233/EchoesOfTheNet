@@ -2,7 +2,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
-
+from app.routes.notifications import router as notifications_router
 from app.database import get_db
 from app.auth.routes import router as auth_router
 from app.movies.routes import router as movies_router
@@ -25,7 +25,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(movies_router)
-
+app.include_router(notifications_router)
 
 @app.get("/")
 def home():
