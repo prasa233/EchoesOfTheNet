@@ -8,6 +8,7 @@ import {
   Tv,
   Clapperboard,
   Bookmark,
+  Bell,
   Search,
   User,
   LogOut,
@@ -15,7 +16,13 @@ import {
   X
 } from "lucide-react";
 
-function Navbar({ user, onLogout, onNavigate, activePage = "Home" }) {
+function Navbar({
+  user,
+  onLogout,
+  onNavigate,
+  activePage = "Home",
+  unreadNotificationCount = 0
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const navItems = [
@@ -23,8 +30,9 @@ function Navbar({ user, onLogout, onNavigate, activePage = "Home" }) {
     { name: "Movies", icon: Film },
     { name: "Web Series", icon: Tv },
     { name: "My List", icon: Bookmark },
+    { name: "Notifications", icon: Bell },
     { name: "Reels", icon: Clapperboard }
-  ];
+  ]
 
   return (
     <nav className="ott-navbar">
@@ -58,7 +66,16 @@ function Navbar({ user, onLogout, onNavigate, activePage = "Home" }) {
               }}
             >
               <Icon size={17} />
-              <span>{item.name}</span>
+<span>{item.name}</span>
+
+{item.name === "Notifications" &&
+  unreadNotificationCount > 0 && (
+    <span className="nav-notification-badge">
+      {unreadNotificationCount > 99
+        ? "99+"
+        : unreadNotificationCount}
+    </span>
+)}
             </button>
           );
         })}

@@ -47,6 +47,7 @@ import {
 } from "../services/api";
 
 import "./Home.css";
+import Notifications from "./Notifications";
 
 // ==================================================
 // HELPERS
@@ -255,6 +256,7 @@ function Home({ user, onLogout }) {
 
   // Navigation and My List
   const [activePage, setActivePage] = useState("Home");
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [watchlist, setWatchlist] = useState([]);
   const [watchlistLoading, setWatchlistLoading] = useState(false);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
@@ -280,7 +282,47 @@ function Home({ user, onLogout }) {
   const getAuthToken = () =>
     localStorage.getItem("access_token") ||
     localStorage.getItem("token");
+  // ==================================================
+  // NOTIFICATION UNREAD COUNT
+  // ==================================================
 
+  useEffect(() => {
+    const fetchUnreadCount = async () => {
+      const token = getAuthToken();
+
+      if (!token) {
+        setUnreadNotificationCount(0);
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          "http://127.0.0.1:8000/api/notifications/unread-count",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        setUnreadNotificationCount(
+          Number(data?.unread_count || 0)
+        );
+      } catch (error) {
+        console.error("Unread notification count error:", error);
+      }
+    };
+
+    fetchUnreadCount();
+
+    const interval = window.setInterval(fetchUnreadCount, 30000);
+
+    return () => window.clearInterval(interval);
+  }, []);
   // ==================================================
   // LOAD MOVIES, SERIES AND FILTERS
   // ==================================================
@@ -580,6 +622,9 @@ function Home({ user, onLogout }) {
       loadWatchlist();
       return;
     }
+    if (section === "Notifications") {
+  return;
+}
 
     if (section === "Home") {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1332,14 +1377,18 @@ function Home({ user, onLogout }) {
   return (
     <div className="ott-home">
       <Navbar
-        user={user}
-        onLogout={onLogout}
-        onNavigate={handleNavigate}
-        activePage={activePage}
-      />
+  user={user}
+  onLogout={onLogout}
+  onNavigate={handleNavigate}
+  activePage={activePage}
+  unreadNotificationCount={unreadNotificationCount}
+/>
 
       <main>
-        {activePage === "My List" ? (
+        {activePage === "Notifications" ? (
+  <Notifications />
+) : activePage === "My List" ? (
+        
           <section className="content-section my-list-page">
             <div className="section-heading">
               <div>
