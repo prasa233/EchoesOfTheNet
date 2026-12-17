@@ -31,7 +31,8 @@ function Navbar({
     { name: "Web Series", icon: Tv },
     { name: "My List", icon: Bookmark },
     { name: "Notifications", icon: Bell },
-    { name: "Reels", icon: Clapperboard }
+    { name: "Reels", icon: Clapperboard },
+    { name: "Short Videos", icon: Clapperboard }
   ]
 
   return (

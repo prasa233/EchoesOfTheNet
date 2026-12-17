@@ -462,6 +462,53 @@ export const countReelView = async (reelId) => {
   );
   return response.data;
 };
+// ========================================
+// PHASE 8 - SHORT VIDEOS API
+// ========================================
+
+// Get all short videos
+export const getShortVideos = async () => {
+  const response = await api.get("/short-videos/");
+  return response.data;
+};
+
+// Create a short video
+export const createShortVideo = async (videoData, token) => {
+  const response = await api.post(
+    "/short-videos/",
+    videoData,
+    authConfig(token)
+  );
+  return response.data;
+};
+
+// Count short video views
+export const countShortVideoView = async (videoId) => {
+  const response = await api.post(
+    `/short-videos/${videoId}/view`
+  );
+  return response.data;
+};
+
+// ========================================
+// PHASE 8 - UPLOAD SHORT VIDEO FILE
+// ========================================
+
+export const uploadShortVideo = async (formData, token) => {
+  const response = await api.post(
+    "/short-videos/upload",
+    formData,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "multipart/form-data"
+      }
+    }
+  );
+
+  return response.data;
+};
+
 
 // ==============================
 // DEFAULT EXPORT

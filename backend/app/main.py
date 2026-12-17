@@ -1,5 +1,7 @@
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from app.routes.notifications import router as notifications_router
@@ -7,13 +9,26 @@ from app.database import get_db
 from app.auth.routes import router as auth_router
 from app.movies.routes import router as movies_router
 from app.routes.reels import router as reels_router
-
+from app.routes.short_videos import router as short_videos_router
 app = FastAPI(
     title="Echoes Of The Net API",
     version="4.0.0"
 )
 
+# ========================================
+# PHASE 8 - SHORT VIDEO FILE STORAGE
+# ========================================
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+UPLOAD_DIR = BASE_DIR / "uploads" / "short-videos"
+
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+app.mount(
+    "/uploads/short-videos",
+    StaticFiles(directory=str(UPLOAD_DIR)),
+    name="short-videos"
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -27,6 +42,7 @@ app.include_router(auth_router)
 app.include_router(movies_router)
 app.include_router(notifications_router)
 app.include_router(reels_router)
+app.include_router(short_videos_router)
 
 @app.get("/")
 def home():

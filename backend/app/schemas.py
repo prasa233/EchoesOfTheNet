@@ -70,3 +70,13 @@ class ReelCreate(BaseModel):
     video_url: str = Field(min_length=1)
     thumbnail_url: str | None = None
     language_id: int | None = Field(default=None, gt=0)
+# ========================================
+# PHASE 8 - SHORT VIDEOS SCHEMAS
+# ========================================
+
+class ShortVideoCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+    description: str | None = None
+    video_url: str = Field(min_length=1)
+    thumbnail_url: str | None = None
+    language_id: int | None = Field(default=None, gt=0)

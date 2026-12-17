@@ -50,6 +50,7 @@ import {
 import "./Home.css";
 import Notifications from "./Notifications";
 import Reels from "./Reels";
+import ShortVideos from "./ShortVideos";
 
 // ==================================================
 // HELPERS
@@ -1387,7 +1388,9 @@ function Home({ user, onLogout }) {
 />
 
       <main>
-        {activePage === "Reels" ? (
+        {activePage === "Short Videos" ? (
+  <ShortVideos user={user} token={localStorage.getItem("access_token")} />
+) : activePage === "Reels" ? (
   <Reels user={user} token={localStorage.getItem("access_token")} />
 ) : activePage === "Notifications" ? (
   <Notifications />
