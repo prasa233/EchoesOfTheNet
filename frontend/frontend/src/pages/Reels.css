@@ -96,12 +96,30 @@
 /* FEED */
 
 .reels-feed {
+  width: 100%;
   max-width: 1050px;
+  height: calc(100vh - 220px);
+  min-height: 500px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 30px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: #44445a transparent;
+  padding: 10px 0 25px;
+}
+
+.reel-card {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  scroll-snap-align: start;
 }
 
 .reel-card {
