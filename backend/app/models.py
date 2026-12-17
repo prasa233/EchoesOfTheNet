@@ -197,3 +197,68 @@ class Notification(Base):
         DateTime(timezone=True),
         server_default=func.now()
     )
+
+# ========================================
+# PHASE 7 - REELS LIKES
+# ========================================
+
+class ReelLike(Base):
+    __tablename__ = "reel_likes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    video_id = Column(
+        Integer, ForeignKey("videos.id"), nullable=False
+    )
+    user_id = Column(
+        Integer, ForeignKey("users.id"), nullable=False
+    )
+    created_at = Column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "video_id",
+            "user_id",
+            name="unique_reel_like"
+        ),
+    )
+
+
+# ========================================
+# PHASE 7 - REELS COMMENTS
+# ========================================
+
+class ReelComment(Base):
+    __tablename__ = "reel_comments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    video_id = Column(
+        Integer, ForeignKey("videos.id"), nullable=False
+    )
+    user_id = Column(
+        Integer, ForeignKey("users.id"), nullable=False
+    )
+    comment_text = Column(Text, nullable=False)
+    created_at = Column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+# ========================================
+# PHASE 7 - REELS SHARES
+# ========================================
+
+class ReelShare(Base):
+    __tablename__ = "reel_shares"
+
+    id = Column(Integer, primary_key=True, index=True)
+    video_id = Column(
+        Integer, ForeignKey("videos.id"), nullable=False
+    )
+    user_id = Column(
+        Integer, ForeignKey("users.id"), nullable=False
+    )
+    created_at = Column(
+        DateTime(timezone=True), server_default=func.now()
+    )

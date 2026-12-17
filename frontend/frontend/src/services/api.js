@@ -336,6 +336,133 @@ export const getEpisodeProgress = async (
 };
 
 
+
+// ========================================
+// PHASE 7 - NOTIFICATIONS
+// ========================================
+
+// Get all notifications
+export const getNotifications = async (token) => {
+  const response = await api.get(
+    "/notifications/",
+    authConfig(token)
+  );
+  return response.data;
+};
+
+// Get unread notification count
+export const getUnreadNotificationCount = async (token) => {
+  const response = await api.get(
+    "/notifications/unread-count",
+    authConfig(token)
+  );
+  return response.data;
+};
+
+// Mark notification as read
+export const markNotificationAsRead = async (
+  notificationId,
+  token
+) => {
+  const response = await api.patch(
+    `/notifications/${notificationId}/read`,
+    {},
+    authConfig(token)
+  );
+  return response.data;
+};
+
+// Mark all notifications as read
+export const markAllNotificationsAsRead = async (token) => {
+  const response = await api.patch(
+    "/notifications/read-all",
+    {},
+    authConfig(token)
+  );
+  return response.data;
+};
+
+// Delete notification
+export const deleteNotification = async (
+  notificationId,
+  token
+) => {
+  const response = await api.delete(
+    `/notifications/${notificationId}`,
+    authConfig(token)
+  );
+  return response.data;
+};
+// ========================================
+// PHASE 7 - REELS API
+// ========================================
+
+// Get all reels
+export const getReels = async () => {
+  const response = await api.get("/reels/");
+  return response.data;
+};
+
+// Create a new reel
+export const createReel = async (reelData, token) => {
+  const response = await api.post(
+    "/reels/",
+    reelData,
+    authConfig(token)
+  );
+  return response.data;
+};
+
+// Like / Unlike a reel
+export const toggleReelLike = async (reelId, token) => {
+  const response = await api.post(
+    `/reels/${reelId}/like`,
+    {},
+    authConfig(token)
+  );
+  return response.data;
+};
+
+// Get reel comments
+export const getReelComments = async (reelId) => {
+  const response = await api.get(
+    `/reels/${reelId}/comments`
+  );
+  return response.data;
+};
+
+// Add a comment
+export const addReelComment = async (
+  reelId,
+  commentText,
+  token
+) => {
+  const response = await api.post(
+    `/reels/${reelId}/comments`,
+    { comment_text: commentText },
+    authConfig(token)
+  );
+  return response.data;
+};
+
+// Share a reel
+export const shareReel = async (reelId, token) => {
+  const response = await api.post(
+    `/reels/${reelId}/share`,
+    {},
+    authConfig(token)
+  );
+  return response.data;
+};
+
+// Count reel view
+export const countReelView = async (reelId) => {
+  const response = await api.post(
+    `/reels/${reelId}/view`
+  );
+  return response.data;
+};
+
 // ==============================
 // DEFAULT EXPORT
 // ==============================

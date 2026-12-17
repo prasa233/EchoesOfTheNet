@@ -58,3 +58,15 @@ class NotificationResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+# ========================================
+# PHASE 7 - REELS SCHEMAS
+# ========================================
+
+class ReelCommentCreate(BaseModel):
+    comment_text: str = Field(min_length=1, max_length=1000)
+class ReelCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+    description: str | None = None
+    video_url: str = Field(min_length=1)
+    thumbnail_url: str | None = None
+    language_id: int | None = Field(default=None, gt=0)

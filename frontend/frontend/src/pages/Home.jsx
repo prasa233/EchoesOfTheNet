@@ -17,6 +17,7 @@ import {
 
 import Navbar from "../components/Navbar";
 
+
 import {
   getMovies,
   getWebSeries,
@@ -48,6 +49,7 @@ import {
 
 import "./Home.css";
 import Notifications from "./Notifications";
+import Reels from "./Reels";
 
 // ==================================================
 // HELPERS
@@ -1385,10 +1387,11 @@ function Home({ user, onLogout }) {
 />
 
       <main>
-        {activePage === "Notifications" ? (
+        {activePage === "Reels" ? (
+  <Reels user={user} token={localStorage.getItem("access_token")} />
+) : activePage === "Notifications" ? (
   <Notifications />
 ) : activePage === "My List" ? (
-        
           <section className="content-section my-list-page">
             <div className="section-heading">
               <div>

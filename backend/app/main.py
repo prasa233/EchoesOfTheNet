@@ -6,7 +6,7 @@ from app.routes.notifications import router as notifications_router
 from app.database import get_db
 from app.auth.routes import router as auth_router
 from app.movies.routes import router as movies_router
-
+from app.routes.reels import router as reels_router
 
 app = FastAPI(
     title="Echoes Of The Net API",
@@ -26,6 +26,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(movies_router)
 app.include_router(notifications_router)
+app.include_router(reels_router)
 
 @app.get("/")
 def home():
