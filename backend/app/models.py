@@ -262,3 +262,97 @@ class ReelShare(Base):
     created_at = Column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+# ========================================
+# PHASE 8 - MUSIC LIBRARY
+# ========================================
+
+class Music(Base):
+    __tablename__ = "music"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id"),
+        nullable=False
+    )
+
+    title = Column(String(255), nullable=False)
+    artist = Column(String(255))
+    description = Column(Text)
+
+    audio_url = Column(Text, nullable=False)
+
+    language_id = Column(
+        Integer,
+        ForeignKey("languages.id")
+    )
+
+    music_type = Column(
+        String(30),
+        default="song",
+        nullable=False
+    )
+
+    duration_seconds = Column(Integer, default=0)
+
+    is_published = Column(Boolean, default=True)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+# ========================================
+# PHASE 8 - PHOTO LIBRARY
+# ========================================
+
+class Photo(Base):
+    __tablename__ = "photos"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id"),
+        nullable=False
+    )
+
+    title = Column(String(255), nullable=False)
+    description = Column(Text)
+
+    image_url = Column(Text, nullable=False)
+
+    album_id = Column(
+        Integer,
+        ForeignKey("photo_albums.id")
+    )
+
+    is_published = Column(Boolean, default=True)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+# ========================================
+# PHASE 8 - PHOTO ALBUMS
+# ========================================
+
+class PhotoAlbum(Base):
+    __tablename__ = "photo_albums"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id"),
+        nullable=False
+    )
+
+    name = Column(String(255), nullable=False)
+    description = Column(Text)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )

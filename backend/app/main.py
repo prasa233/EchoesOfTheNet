@@ -10,6 +10,9 @@ from app.auth.routes import router as auth_router
 from app.movies.routes import router as movies_router
 from app.routes.reels import router as reels_router
 from app.routes.short_videos import router as short_videos_router
+from app.routes.music import router as music_router
+from app.routes.photos import router as photos_router
+from app.routes.photo_albums import router as photo_albums_router
 app = FastAPI(
     title="Echoes Of The Net API",
     version="4.0.0"
@@ -29,6 +32,32 @@ app.mount(
     StaticFiles(directory=str(UPLOAD_DIR)),
     name="short-videos"
 )
+# ========================================
+# PHASE 8 - MUSIC FILE STORAGE
+# ========================================
+
+MUSIC_DIR = BASE_DIR / "uploads" / "music"
+
+MUSIC_DIR.mkdir(parents=True, exist_ok=True)
+
+app.mount(
+    "/uploads/music",
+    StaticFiles(directory=str(MUSIC_DIR)),
+    name="music"
+)
+# ========================================
+# PHASE 8 - PHOTO FILE STORAGE
+# ========================================
+
+PHOTO_DIR = BASE_DIR / "uploads" / "photos"
+
+PHOTO_DIR.mkdir(parents=True, exist_ok=True)
+
+app.mount(
+    "/uploads/photos",
+    StaticFiles(directory=str(PHOTO_DIR)),
+    name="photos"
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -43,7 +72,9 @@ app.include_router(movies_router)
 app.include_router(notifications_router)
 app.include_router(reels_router)
 app.include_router(short_videos_router)
-
+app.include_router(music_router)
+app.include_router(photos_router)
+app.include_router(photo_albums_router)
 @app.get("/")
 def home():
     return {
