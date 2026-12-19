@@ -1,0 +1,91 @@
+.slideshow-page h2 {
+  color: #ff3158;
+  margin-bottom: 18px;
+}
+
+.slideshow-page label {
+  display: block;
+  margin: 12px 0;
+  color: #ddd;
+}
+
+.slideshow-page .slideshow-section > input,
+.slideshow-page .slideshow-section > select {
+  display: block;
+  width: 100%;
+  max-width: 400px;
+  margin: 10px 0 20px;
+}
+
+.slideshow-page .photo-card label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slideshow-page .photo-card input,
+.slideshow-page .music-card input {
+  accent-color: #ff3158;
+}
+
+.slideshow-page .slideshow-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.slideshow-page .music-list {
+  display: grid;
+  gap: 12px;
+}
+
+.slideshow-page .music-card {
+  background: #1b1b29;
+  border: 2px solid #333;
+  border-radius: 10px;
+  padding: 15px;
+}
+
+.slideshow-page .music-card.selected {
+  border-color: #ff3158;
+}
+
+.slideshow-page .music-card label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.slideshow-page .music-card small {
+  display: block;
+  color: #aaa;
+  margin-top: 5px;
+}
+
+.slideshow-page .music-card audio {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.slideshow-page button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.slideshow-page .slideshow-result a {
+  display: inline-block;
+  margin-top: 15px;
+  color: #ff3158;
+  text-decoration: none;
+}
+
+.slideshow-page .slideshow-result a:hover {
+  text-decoration: underline;
+}
+
+.slideshow-page .slideshow-error {
+  background: #35151d;
+  padding: 14px;
+  border-radius: 8px;
+}

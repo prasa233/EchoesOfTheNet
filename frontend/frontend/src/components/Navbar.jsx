@@ -13,7 +13,8 @@ import {
   User,
   LogOut,
   Menu,
-  X
+  X,
+  Images
 } from "lucide-react";
 
 function Navbar({
@@ -32,7 +33,8 @@ function Navbar({
     { name: "My List", icon: Bookmark },
     { name: "Notifications", icon: Bell },
     { name: "Reels", icon: Clapperboard },
-    { name: "Short Videos", icon: Clapperboard }
+    { name: "Short Videos", icon: Clapperboard },
+    { name: "Slideshow", icon: Images }
   ]
 
   return (

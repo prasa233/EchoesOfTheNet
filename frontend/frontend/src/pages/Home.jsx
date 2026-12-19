@@ -51,7 +51,7 @@ import "./Home.css";
 import Notifications from "./Notifications";
 import Reels from "./Reels";
 import ShortVideos from "./ShortVideos";
-
+import Slideshow from "./Slideshow";
 // ==================================================
 // HELPERS
 // ==================================================
@@ -1388,7 +1388,10 @@ function Home({ user, onLogout }) {
 />
 
       <main>
-        {activePage === "Short Videos" ? (
+  {activePage === "Slideshow" ? (
+  <Slideshow />
+) : activePage === "Short Videos" ? (
+    
   <ShortVideos user={user} token={localStorage.getItem("access_token")} />
 ) : activePage === "Reels" ? (
   <Reels user={user} token={localStorage.getItem("access_token")} />

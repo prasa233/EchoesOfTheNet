@@ -13,6 +13,7 @@ from app.routes.short_videos import router as short_videos_router
 from app.routes.music import router as music_router
 from app.routes.photos import router as photos_router
 from app.routes.photo_albums import router as photo_albums_router
+from app.routes.slideshow import router as slideshow_router
 app = FastAPI(
     title="Echoes Of The Net API",
     version="4.0.0"
@@ -58,6 +59,19 @@ app.mount(
     StaticFiles(directory=str(PHOTO_DIR)),
     name="photos"
 )
+# ========================================
+# PHASE 8 - SLIDESHOW FILE STORAGE
+# ========================================
+
+SLIDESHOW_DIR = BASE_DIR / "uploads" / "slideshows"
+
+SLIDESHOW_DIR.mkdir(parents=True, exist_ok=True)
+
+app.mount(
+    "/uploads/slideshows",
+    StaticFiles(directory=str(SLIDESHOW_DIR)),
+    name="slideshows"
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -75,6 +89,8 @@ app.include_router(short_videos_router)
 app.include_router(music_router)
 app.include_router(photos_router)
 app.include_router(photo_albums_router)
+app.include_router(slideshow_router)
+
 @app.get("/")
 def home():
     return {

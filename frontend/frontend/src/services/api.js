@@ -509,7 +509,79 @@ export const uploadShortVideo = async (formData, token) => {
   return response.data;
 };
 
+// ========================================
+// PHASE 8 - PHOTOS API
+// ========================================
 
+export const getPhotos = async (token) => {
+  const response = await api.get(
+    "/photos/",
+    authConfig(token)
+  );
+  return response.data;
+};
+
+// ========================================
+// PHASE 8 - PHOTO ALBUMS API
+// ========================================
+
+export const getPhotoAlbums = async (token) => {
+  const response = await api.get(
+    "/photo-albums/",
+    authConfig(token)
+  );
+  return response.data;
+};
+
+// ========================================
+// PHASE 8 - MUSIC API
+// ========================================
+
+export const getMusic = async (languageId = "", musicType = "") => {
+  const response = await api.get("/music/", {
+    params: {
+      language_id: languageId || undefined,
+      music_type: musicType || undefined
+    }
+  });
+  return response.data;
+};
+
+// ========================================
+// PHASE 8 - CREATE PHOTO SLIDESHOW
+// ========================================
+
+export const createSlideshow = async (
+  photoIds,
+  musicId,
+  title,
+  secondsPerPhoto,
+  token
+) => {
+  const params = new URLSearchParams();
+
+  photoIds.forEach((id) => {
+    params.append("photo_ids", id);
+  });
+
+  params.append("music_id", musicId);
+  params.append("title", title);
+  params.append("seconds_per_photo", secondsPerPhoto);
+
+ const response = await api.post(
+  `/slideshows/create?${params.toString()}`,
+  photoIds,
+  {
+    ...authConfig(token),
+    headers: {
+      ...authConfig(token).headers,
+      "Content-Type": "application/json",
+    },
+  }
+);
+
+  return response.data;
+};
 // ==============================
 // DEFAULT EXPORT
 // ==============================
