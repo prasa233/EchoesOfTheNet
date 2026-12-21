@@ -340,3 +340,32 @@ button:focus-visible {
   line-height: 1;
   box-shadow: 0 0 10px rgba(229, 9, 20, 0.35);
 }
+/* Phase 9 - Global Language Selector */
+.nav-language select {
+  min-width: 125px;
+  padding: 10px 12px;
+  color: #ffffff;
+  background: #191923;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 9px;
+  outline: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.nav-language select:focus {
+  border-color: #ff3158;
+}
+
+.nav-language select option {
+  color: #ffffff;
+  background: #191923;
+}
+
+@media (max-width: 480px) {
+  .nav-language select {
+    min-width: 110px;
+    font-size: 12px;
+  }
+}

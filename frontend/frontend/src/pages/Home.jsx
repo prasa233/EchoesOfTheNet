@@ -44,7 +44,8 @@ import {
   getWebSeriesEpisodes,
   getEpisodeDetails,
   saveEpisodeProgress,
-  getEpisodeProgress
+  getEpisodeProgress,
+    getSubtitles
 } from "../services/api";
 
 import "./Home.css";
@@ -210,6 +211,13 @@ function MovieCard({
 function Home({ user, onLogout }) {
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [playerMovie, setPlayerMovie] = useState(null);
+  // Phase 9 - Movie Subtitles
+const [movieSubtitles, setMovieSubtitles] = useState([]);
+const [movieSubtitleLoading, setMovieSubtitleLoading] = useState(false);
+
+// Phase 9 - Episode Subtitles
+const [episodeSubtitles, setEpisodeSubtitles] = useState([]);
+const [episodeSubtitleLoading, setEpisodeSubtitleLoading] = useState(false);
 
   // Phase 6 Web Series state
   const [selectedSeries, setSelectedSeries] = useState(null);
@@ -248,6 +256,8 @@ function Home({ user, onLogout }) {
 
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedLanguage, setSelectedLanguage] = useState("");
+  // Phase 9 - Global Language
+const [globalLanguage, setGlobalLanguage] = useState("");
 
   // Ratings and reviews
   const [selectedRating, setSelectedRating] = useState(5);
@@ -746,14 +756,21 @@ function Home({ user, onLogout }) {
 
     return category?.name || "EON Original";
   };
-
   const getLanguageName = (languageId) => {
-    const language = languages.find(
-      (item) => String(item.id) === String(languageId)
-    );
+  const language = languages.find(
+    (item) => String(item.id) === String(languageId)
+  );
 
-    return language?.name || "Not specified";
-  };
+  return language?.name || "Unknown";
+};
+
+
+  // Phase 9 - Global Web Series Language Filter
+  const filteredSeries = series.filter((item) =>
+    !globalLanguage ||
+    Number(item.language_id) === Number(globalLanguage)
+  );
+
 
   // ==================================================
   // RATINGS AND REVIEWS
@@ -906,9 +923,39 @@ function Home({ user, onLogout }) {
     lastProgressSaveRef.current = getSavedPosition(movie.id);
     pendingProgressRef.current = null;
 
+    setMovieSubtitles([]);
     setPlayerMovie(movie);
     setNotice("");
+    loadMovieSubtitles(movie.id);
   };
+  const loadEpisodeSubtitles = async (episodeId) => {
+  setEpisodeSubtitleLoading(true);
+  setEpisodeSubtitles([]);
+
+  try {
+    const data = await getSubtitles("episode", episodeId);
+    setEpisodeSubtitles(Array.isArray(data) ? data : []);
+  } catch (error) {
+    console.error("Episode subtitles loading error:", error);
+    setEpisodeSubtitles([]);
+  } finally {
+    setEpisodeSubtitleLoading(false);
+  }
+};
+  const loadMovieSubtitles = async (movieId) => {
+  setMovieSubtitleLoading(true);
+  setMovieSubtitles([]);
+
+  try {
+    const data = await getSubtitles("movie", movieId);
+    setMovieSubtitles(Array.isArray(data) ? data : []);
+  } catch (error) {
+    console.error("Movie subtitles loading error:", error);
+    setMovieSubtitles([]);
+  } finally {
+    setMovieSubtitleLoading(false);
+  }
+};
 
   const saveCurrentProgress = async (seconds) => {
     const token = getAuthToken();
@@ -1247,7 +1294,9 @@ function Home({ user, onLogout }) {
       episodeLastSaveRef.current = savedPosition;
       episodePendingProgressRef.current = null;
 
+      setEpisodeSubtitles([]);
       setPlayerEpisode(fullEpisode);
+      loadEpisodeSubtitles(episode.id);
     } catch (error) {
       console.error("Play episode error:", error);
       setNotice(
@@ -1385,16 +1434,27 @@ function Home({ user, onLogout }) {
   onNavigate={handleNavigate}
   activePage={activePage}
   unreadNotificationCount={unreadNotificationCount}
+  languages={languages}
+  globalLanguage={globalLanguage}
+  onLanguageChange={setGlobalLanguage}
 />
 
       <main>
   {activePage === "Slideshow" ? (
   <Slideshow />
 ) : activePage === "Short Videos" ? (
-    
-  <ShortVideos user={user} token={localStorage.getItem("access_token")} />
+
+  <ShortVideos
+  user={user}
+  token={localStorage.getItem("access_token")}
+  globalLanguage={globalLanguage}
+/>
 ) : activePage === "Reels" ? (
-  <Reels user={user} token={localStorage.getItem("access_token")} />
+  <Reels
+  user={user}
+  token={localStorage.getItem("access_token")}
+  globalLanguage={globalLanguage}
+/>
 ) : activePage === "Notifications" ? (
   <Notifications />
 ) : activePage === "My List" ? (
@@ -1495,7 +1555,7 @@ function Home({ user, onLogout }) {
                   </span>
 
                   <p className="hero-category">
-                    ORIGINAL MOVIE • 2026
+                    ORIGINAL MOVIE â€¢ 2026
                   </p>
 
                   <h1>
@@ -1507,7 +1567,7 @@ function Home({ user, onLogout }) {
                   <div className="hero-meta">
                     <span>2026</span>
                     <span>2h 15m</span>
-                    <span>Action • Adventure • Sci-Fi</span>
+                    <span>Action â€¢ Adventure â€¢ Sci-Fi</span>
                     <span className="hero-rating">
                       <Star size={14} fill="currentColor" />
                       9.2
@@ -1537,7 +1597,7 @@ function Home({ user, onLogout }) {
                       onClick={() =>
                         handleMoreInfo({
                           title: "Beyond the Unknown",
-                          genre: "Action • Adventure • Sci-Fi",
+                          genre: "Action â€¢ Adventure â€¢ Sci-Fi",
                           rating: "9.2",
                           description:
                             "An epic science-fiction adventure.",
@@ -1857,17 +1917,17 @@ function Home({ user, onLogout }) {
                 </div>
 
                 <span className="section-count">
-                  {series.length} Titles
+                  {filteredSeries.length} Titles
                 </span>
               </div>
 
               {loading ? (
                 <p>Loading web series...</p>
-              ) : series.length === 0 ? (
+               ) : filteredSeries.length === 0 ? (
                 <p>No published web series available yet.</p>
               ) : (
                 <div className="movie-grid">
-                  {series.map((item) => (
+                  {filteredSeries.map((item) => (
                     <MovieCard
                       key={item.id}
                       movie={item}
@@ -2043,7 +2103,7 @@ function Home({ user, onLogout }) {
               </h2>
 
               <p>One World. Infinite Stories.</p>
-              <p>© 2026 Echoes Of The Net. All rights reserved.</p>
+              <p>Â© 2026 Echoes Of The Net. All rights reserved.</p>
             </footer>
           </>
         )}
@@ -2069,13 +2129,12 @@ function Home({ user, onLogout }) {
             </button>
 
             <h2>{playerMovie.title}</h2>
-
             <video
-              ref={videoRef}
-              src={playerMovie.video_url}
-              controls
-              autoPlay
-              playsInline
+             ref={videoRef}
+             src={playerMovie.video_url}
+             controls
+             autoPlay
+             playsInline
               style={{
                 width: "100%",
                 maxHeight: "65vh",
@@ -2086,8 +2145,19 @@ function Home({ user, onLogout }) {
               onTimeUpdate={handleVideoTimeUpdate}
               onPause={handleVideoPause}
             >
-              Your browser does not support HTML video.
-            </video>
+              {movieSubtitles.map((subtitle, index) => (
+                <track
+                  key={subtitle.id}
+                  kind="subtitles"
+                  src={subtitle.subtitle_url}
+                  srcLang={subtitle.language_code || "en"}
+                  label={subtitle.language_name || "Subtitle"}
+                  default={index === 0}
+                />
+              ))}
+
+  Your browser does not support HTML video.
+</video>
 
             <p>
               Your playback position is saved automatically while
@@ -2137,6 +2207,17 @@ function Home({ user, onLogout }) {
                 onTimeUpdate={handleEpisodeTimeUpdate}
                 onPause={handleEpisodePause}
               >
+                {episodeSubtitles.map((subtitle, index) => (
+                  <track
+                    key={subtitle.id}
+                    kind="subtitles"
+                    src={subtitle.subtitle_url}
+                    srcLang={subtitle.language_code || "en"}
+                    label={subtitle.language_name || "Subtitle"}
+                    default={index === 0}
+                  />
+                ))}
+
                 Your browser does not support HTML video.
               </video>
             ) : (
@@ -2194,7 +2275,7 @@ function Home({ user, onLogout }) {
             <h2>{selectedMovie.title || "Untitled"}</h2>
 
             <p className="modal-meta">
-              ORIGINAL MOVIE •{" "}
+              ORIGINAL MOVIE â€¢{" "}
               {selectedMovie.release_year ||
                 selectedMovie.year ||
                 "Year not available"}

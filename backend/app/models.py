@@ -356,3 +356,28 @@ class PhotoAlbum(Base):
         DateTime(timezone=True),
         server_default=func.now()
     )
+# ========================================
+# PHASE 9 - SUBTITLES
+# ========================================
+
+class Subtitle(Base):
+    __tablename__ = "subtitles"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    content_type = Column(String(20), nullable=False)
+    content_id = Column(Integer, nullable=False)
+
+    language_id = Column(
+        Integer,
+        ForeignKey("languages.id"),
+        nullable=False
+    )
+
+    subtitle_url = Column(Text, nullable=False)
+    format = Column(String(10), default="vtt")
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )

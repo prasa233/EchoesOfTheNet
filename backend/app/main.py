@@ -14,6 +14,10 @@ from app.routes.music import router as music_router
 from app.routes.photos import router as photos_router
 from app.routes.photo_albums import router as photo_albums_router
 from app.routes.slideshow import router as slideshow_router
+from app.routes.languages import router as languages_router
+from app.routes.subtitles import router as subtitles_router
+
+
 app = FastAPI(
     title="Echoes Of The Net API",
     version="4.0.0"
@@ -72,6 +76,19 @@ app.mount(
     StaticFiles(directory=str(SLIDESHOW_DIR)),
     name="slideshows"
 )
+# ========================================
+# PHASE 9 - SUBTITLES STATIC FILES
+# ========================================
+
+SUBTITLE_DIR = BASE_DIR / "uploads" / "subtitles"
+
+SUBTITLE_DIR.mkdir(parents=True, exist_ok=True)
+
+app.mount(
+    "/uploads/subtitles",
+    StaticFiles(directory=str(SUBTITLE_DIR)),
+    name="subtitles"
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -90,7 +107,8 @@ app.include_router(music_router)
 app.include_router(photos_router)
 app.include_router(photo_albums_router)
 app.include_router(slideshow_router)
-
+app.include_router(languages_router)
+app.include_router(subtitles_router)
 @app.get("/")
 def home():
     return {

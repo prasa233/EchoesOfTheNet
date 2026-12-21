@@ -88,7 +88,7 @@ function getVideoSource(url = "") {
   return { type: "link", url: "" };
 }
 
-function ShortVideos({ user, token }) {
+function ShortVideos({ user, token, globalLanguage = "" }) {
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -126,10 +126,12 @@ function ShortVideos({ user, token }) {
     loadVideos();
   }, []);
 
-  const filteredVideos = videos.filter((video) =>
-    selectedLanguage === "all" ||
-    Number(video.language_id) === Number(selectedLanguage)
-  );
+  const effectiveLanguage = globalLanguage || selectedLanguage;
+
+const filteredVideos = videos.filter((video) =>
+  effectiveLanguage === "all" ||
+  Number(video.language_id) === Number(effectiveLanguage)
+);
 
   const resetForm = () => {
     setTitle("");

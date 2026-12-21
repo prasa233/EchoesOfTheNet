@@ -1589,3 +1589,58 @@
   }
 }
 
+
+/* =========================================
+   PHASE 9 - MOVIE & EPISODE SUBTITLE SUPPORT
+   Native browser CC controls are provided by
+   the video element when valid <track> elements
+   are present in Home.jsx.
+========================================= */
+
+.ott-home .video-player-modal video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 65vh;
+  background: #000;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+/* Caption appearance where the browser supports ::cue. */
+.ott-home .video-player-modal video::cue {
+  color: #fff;
+  background: rgba(0, 0, 0, 0.82);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* Subtitle loading and playback information. */
+.ott-home .video-player-modal > p {
+  margin: 14px 0 0;
+  color: #b8b8c8;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ott-home .video-player-modal .section-label {
+  margin-top: 8px;
+}
+
+/* Keep the player usable on narrow screens. */
+@media (max-width: 650px) {
+  .ott-home .video-player-modal {
+    width: 100%;
+    max-height: 94vh;
+    padding: 16px;
+  }
+
+  .ott-home .video-player-modal video {
+    max-height: 55vh;
+  }
+
+  .ott-home .video-player-modal video::cue {
+    font-size: 0.85rem;
+  }
+}

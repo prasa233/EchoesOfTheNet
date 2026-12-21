@@ -568,20 +568,44 @@ export const createSlideshow = async (
   params.append("title", title);
   params.append("seconds_per_photo", secondsPerPhoto);
 
- const response = await api.post(
-  `/slideshows/create?${params.toString()}`,
-  photoIds,
-  {
-    ...authConfig(token),
-    headers: {
-      ...authConfig(token).headers,
-      "Content-Type": "application/json",
-    },
-  }
-);
+  const response = await api.post(
+    `/slideshows/create?${params.toString()}`,
+    photoIds,
+    {
+      ...authConfig(token),
+      headers: {
+        ...authConfig(token).headers,
+        "Content-Type": "application/json",
+      },
+    }
+  );
 
   return response.data;
 };
+ // ==============================
+// LANGUAGES API - PHASE 9
+// ==============================
+
+export const getLanguages = async () => {
+  const response = await api.get("/languages/");
+  return response.data;
+};
+
+// ==============================
+// SUBTITLES API - PHASE 9
+// ==============================
+
+export const getSubtitles = async (contentType, contentId) => {
+  const response = await api.get("/subtitles/", {
+    params: {
+      content_type: contentType,
+      content_id: contentId,
+    },
+  });
+
+  return response.data;
+};
+
 // ==============================
 // DEFAULT EXPORT
 // ==============================

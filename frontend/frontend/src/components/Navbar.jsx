@@ -22,7 +22,10 @@ function Navbar({
   onLogout,
   onNavigate,
   activePage = "Home",
-  unreadNotificationCount = 0
+  unreadNotificationCount = 0,
+  languages = [],
+  globalLanguage = "",
+  onLanguageChange
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -85,6 +88,21 @@ function Navbar({
       </div>
 
       <div className="nav-actions">
+        <div className="nav-language">
+  <select
+    value={globalLanguage}
+    onChange={(e) => onLanguageChange?.(e.target.value)}
+    aria-label="Select preferred language"
+  >
+    <option value="">All Languages</option>
+
+    {languages.map((language) => (
+      <option key={language.id} value={language.id}>
+        {language.name}
+      </option>
+    ))}
+  </select>
+</div>
         <button
           className="nav-icon-btn"
           aria-label="Search"
