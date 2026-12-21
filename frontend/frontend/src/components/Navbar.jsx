@@ -14,7 +14,8 @@ import {
   LogOut,
   Menu,
   X,
-  Images
+  Images,
+  ShieldCheck
 } from "lucide-react";
 
 function Navbar({
@@ -29,7 +30,7 @@ function Navbar({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const navItems = [
+    const navItems = [
     { name: "Home", icon: Home },
     { name: "Movies", icon: Film },
     { name: "Web Series", icon: Tv },
@@ -37,9 +38,12 @@ function Navbar({
     { name: "Notifications", icon: Bell },
     { name: "Reels", icon: Clapperboard },
     { name: "Short Videos", icon: Clapperboard },
-    { name: "Slideshow", icon: Images }
-  ]
+    { name: "Slideshow", icon: Images },
 
+    ...(user?.role === "admin"
+      ? [{ name: "Admin Dashboard", icon: ShieldCheck }]
+      : [])
+  ];
   return (
     <nav className="ott-navbar">
       <div className="nav-brand">

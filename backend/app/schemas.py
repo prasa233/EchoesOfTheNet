@@ -18,9 +18,9 @@ class UserResponse(BaseModel):
     username: str
     email: EmailStr
     is_active: bool
+    role: str = "user"
 
     model_config = ConfigDict(from_attributes=True)
-
 
 class MovieRatingCreate(BaseModel):
     rating: int = Field(ge=1, le=5)

@@ -605,7 +605,18 @@ export const getSubtitles = async (contentType, contentId) => {
 
   return response.data;
 };
+// ========================================
+// PHASE 10 - ADMIN DASHBOARD API
+// ========================================
 
+export const getAdminDashboard = async (token) => {
+  const response = await api.get(
+    "/admin/dashboard",
+    authConfig(token)
+  );
+
+  return response.data;
+};
 // ==============================
 // DEFAULT EXPORT
 // ==============================

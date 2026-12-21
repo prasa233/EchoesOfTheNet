@@ -16,7 +16,7 @@ from app.routes.photo_albums import router as photo_albums_router
 from app.routes.slideshow import router as slideshow_router
 from app.routes.languages import router as languages_router
 from app.routes.subtitles import router as subtitles_router
-
+from app.routes.admin import router as admin_router
 
 app = FastAPI(
     title="Echoes Of The Net API",
@@ -109,6 +109,8 @@ app.include_router(photo_albums_router)
 app.include_router(slideshow_router)
 app.include_router(languages_router)
 app.include_router(subtitles_router)
+app.include_router(admin_router)
+
 @app.get("/")
 def home():
     return {
