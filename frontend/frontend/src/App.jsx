@@ -80,7 +80,11 @@ function App() {
         password,
       });
 
+
       const accessToken = response.data.access_token;
+      const payload = JSON.parse(atob(accessToken.split(".")[1]));
+      console.log("Logged-in User ID:", payload.sub);
+      console.log("Login Email:", email);
 
       if (!accessToken) {
         throw new Error("Access token not received from backend.");

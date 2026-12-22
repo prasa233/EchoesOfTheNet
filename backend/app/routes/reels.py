@@ -1,14 +1,15 @@
-
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc
-
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from app.database import get_db
 from app.models import Video, ReelLike, ReelComment, ReelShare
 from app.models import User
 from app.schemas import ReelCreate, ReelCommentCreate
 from app.auth.routes import get_current_user
+from app.storage.video_storage import save_video_upload, BACKEND_DIR
 
+MAX_REEL_VIDEO_SIZE = 500 * 1024 * 1024
 
 router = APIRouter(prefix="/api/reels", tags=["Reels"])
 
@@ -92,7 +93,64 @@ def create_reel(
         "reel_id": reel.id
     }
 
+# UPLOAD REEL VIDEO
+@router.post("/upload")
+async def upload_reel_video(
+    file: UploadFile = File(...),
+    title: str = Form(...),
+    description: str = Form(""),
+    language_id: Optional[int] = Form(None),
+    thumbnail_url: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    saved_upload = None
 
+    try:
+        saved_upload = await save_video_upload(
+            upload=file,
+            category="reels",
+            max_size_bytes=MAX_REEL_VIDEO_SIZE
+        )
+
+        reel = Video(
+            user_id=current_user.id,
+            title=title,
+            description=description,
+            video_url=saved_upload["video_url"],
+            thumbnail_url=thumbnail_url,
+            language_id=language_id,
+            video_type="reel",
+            is_published=True
+        )
+
+        db.add(reel)
+        db.commit()
+        db.refresh(reel)
+
+        return {
+            "message": "Reel video uploaded successfully",
+            "reel_id": reel.id,
+            "title": reel.title,
+            "video_url": reel.video_url,
+            "file_size": saved_upload["file_size"]
+        }
+
+    except Exception:
+        db.rollback()
+
+        if saved_upload:
+            file_path = (
+                BACKEND_DIR
+                / "uploads"
+                / "reels"
+                / saved_upload["filename"]
+            )
+
+            if file_path.exists():
+                file_path.unlink()
+
+        raise
 # LIKE / UNLIKE REEL
 @router.post("/{video_id}/like")
 def toggle_reel_like(

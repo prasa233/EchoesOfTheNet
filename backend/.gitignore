@@ -1,0 +1,14 @@
+venv/
+__pycache__/
+.env
+node_modules/
+dist/
+*.pyc
+
+# Uploaded media files
+backend/uploads/
+
+# Temporary backup and test files
+backend/app/models_phase7_backup.py
+backend/test_subtitle.vtt
+frontend/frontend/Home.jsx.txt

@@ -38,6 +38,19 @@ app.mount(
     name="short-videos"
 )
 # ========================================
+# PHASE 11 - VIDEO STORAGE
+# ========================================
+
+for category in ("movies", "episodes", "reels"):
+    video_dir = BASE_DIR / "uploads" / category
+    video_dir.mkdir(parents=True, exist_ok=True)
+
+    app.mount(
+        f"/uploads/{category}",
+        StaticFiles(directory=str(video_dir)),
+        name=category
+    )
+# ========================================
 # PHASE 8 - MUSIC FILE STORAGE
 # ========================================
 

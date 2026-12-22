@@ -1,167 +1,144 @@
 
-.admin-dashboard {
-  min-height: 80vh;
-  padding: 35px;
-  color: #ffffff;
-  background: #090912;
-}
+/* ========================================
+   PHASE 11 - VIDEO STORAGE MANAGEMENT
+======================================== */
 
-.admin-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  margin-bottom: 30px;
-}
-
-.admin-label {
-  color: #ff3158;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 2px;
-}
-
-.admin-header h1 {
-  margin: 8px 0;
-  font-size: 32px;
-}
-
-.admin-header p,
-.admin-welcome p {
-  color: #aaa;
-  margin: 5px 0;
-}
-
-.admin-refresh-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 11px 17px;
-  color: white;
-  background: #ff3158;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.admin-refresh-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.admin-welcome {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  padding: 20px;
-  margin-bottom: 35px;
-  background: #171725;
-  border: 1px solid #303044;
-  border-radius: 12px;
-}
-
-.admin-welcome svg {
-  color: #ff3158;
-}
-
-.admin-welcome h2 {
-  margin: 0;
-  font-size: 19px;
-}
-
-.admin-section-title {
-  margin-bottom: 20px;
-  font-size: 22px;
-}
-
-.admin-stats-grid {
+.storage-upload-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  gap: 20px;
+  margin-top: 20px;
 }
 
-.admin-stat-card {
+.storage-upload-card {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  flex-direction: column;
+  gap: 12px;
   padding: 22px;
   background: #171725;
   border: 1px solid #303044;
   border-radius: 12px;
-  transition: transform 0.2s, border-color 0.2s;
 }
 
-.admin-stat-card:hover {
-  transform: translateY(-3px);
+.storage-upload-card > svg {
+  color: #ff3158;
+}
+
+.storage-upload-card h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.storage-upload-card label {
+  color: #ccc;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.storage-upload-card input,
+.storage-upload-card textarea,
+.storage-upload-card select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px;
+  color: #fff;
+  background: #090912;
+  border: 1px solid #39394f;
+  border-radius: 7px;
+  outline: none;
+}
+
+.storage-upload-card input:focus,
+.storage-upload-card textarea:focus,
+.storage-upload-card select:focus {
   border-color: #ff3158;
 }
 
-.admin-stat-icon {
+.storage-upload-card input[type="file"] {
+  font-size: 12px;
+}
+
+.storage-upload-card textarea {
+  min-height: 75px;
+  resize: vertical;
+}
+
+.storage-upload-card button {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 48px;
-  height: 48px;
-  color: #ff3158;
-  background: #30202c;
+  gap: 8px;
+  padding: 12px;
+  margin-top: 8px;
+  color: #fff;
+  background: #ff3158;
+  border: none;
+  border-radius: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.storage-upload-card button:hover {
+  background: #e9234a;
+}
+
+.storage-upload-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.storage-success,
+.storage-error {
+  padding: 14px;
+  margin: 15px 0;
+  border-radius: 8px;
+}
+
+.storage-success {
+  color: #80e6a4;
+  background: #123222;
+  border: 1px solid #286a43;
+}
+
+.storage-error {
+  color: #ff899a;
+  background: #351923;
+  border: 1px solid #743044;
+}
+
+.storage-progress {
+  margin-top: 22px;
+  padding: 18px;
+  background: #171725;
+  border: 1px solid #303044;
   border-radius: 10px;
 }
 
-.admin-stat-card p {
-  margin: 0 0 8px;
+.storage-progress p {
+  margin: 0 0 12px;
+  color: #fff;
+}
+
+.storage-progress progress {
+  width: 100%;
+  height: 12px;
+  accent-color: #ff3158;
+}
+
+.storage-note {
+  margin-top: 18px;
   color: #aaa;
   font-size: 13px;
 }
 
-.admin-stat-card h2 {
-  margin: 0;
-  font-size: 26px;
-}
-
-.admin-message,
-.admin-error {
-  padding: 25px;
-  text-align: center;
-  background: #171725;
-  border-radius: 10px;
-}
-
-.admin-error {
-  color: #ff647d;
-}
-
-.admin-error button {
-  display: block;
-  margin: 15px auto 0;
-  padding: 10px 18px;
-  color: white;
-  background: #ff3158;
-  border: none;
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-@media (max-width: 900px) {
-  .admin-stats-grid {
+@media (max-width: 1000px) {
+  .storage-upload-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 600px) {
-  .admin-dashboard {
-    padding: 20px 14px;
-  }
-
-  .admin-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .admin-header h1 {
-    font-size: 25px;
-  }
-
-  .admin-stats-grid {
+@media (max-width: 650px) {
+  .storage-upload-grid {
     grid-template-columns: 1fr;
   }
 }

@@ -38,8 +38,7 @@ const LANGUAGES = [
   { id: 13, name: "Arabic" },
   { id: 14, name: "Chinese" }
 ];
-
-function Reels({ user, token }) {
+function Reels({ user, token, globalLanguage = "" }) {
   const [reels, setReels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -82,10 +81,18 @@ console.log("Reel Language IDs:", reels.map((reel) => ({
   language_id: reel.language_id
 })));
 
-  const filteredReels = reels.filter((reel) =>
-    selectedLanguage === "all" ||
-    Number(reel.language_id) === Number(selectedLanguage)
-  );
+  const effectiveLanguage = globalLanguage || selectedLanguage;
+
+const filteredReels = reels.filter((reel) =>
+  effectiveLanguage === "all" ||
+  Number(reel.language_id) === Number(effectiveLanguage)
+);
+  console.log("Selected Language:", selectedLanguage);
+console.table(reels.map((reel) => ({
+  id: reel.id,
+  language_id: reel.language_id
+})));
+console.log("Filtered Reels Count:", filteredReels.length);
 
   const updateBusy = (id, value) => {
     setBusy((previous) => ({ ...previous, [id]: value }));

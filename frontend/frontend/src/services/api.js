@@ -462,6 +462,76 @@ export const countReelView = async (reelId) => {
   );
   return response.data;
 };
+
+// ========================================
+// PHASE 11 - VIDEO STORAGE UPLOAD APIs
+// ========================================
+
+// Upload Movie Video (Admin only)
+export const uploadMovieVideo = async (
+  movieId,
+  formData,
+  token,
+  onUploadProgress
+) => {
+  const response = await api.post(
+    `/movies/${movieId}/upload`,
+    formData,
+    {
+      headers: {
+        ...authConfig(token).headers,
+        "Content-Type": "multipart/form-data"
+      },
+      onUploadProgress
+    }
+  );
+
+  return response.data;
+};
+
+// Upload Episode Video (Admin only)
+export const uploadEpisodeVideo = async (
+  episodeId,
+  formData,
+  token,
+  onUploadProgress
+) => {
+  const response = await api.post(
+    `/episodes/${episodeId}/upload`,
+    formData,
+    {
+      headers: {
+        ...authConfig(token).headers,
+        "Content-Type": "multipart/form-data"
+      },
+      onUploadProgress
+    }
+  );
+
+  return response.data;
+};
+
+// Upload Reel Video
+export const uploadReelVideo = async (
+  formData,
+  token,
+  onUploadProgress
+) => {
+  const response = await api.post(
+    "/reels/upload",
+    formData,
+    {
+      headers: {
+        ...authConfig(token).headers,
+        "Content-Type": "multipart/form-data"
+      },
+      onUploadProgress
+    }
+  );
+
+  return response.data;
+};
+
 // ========================================
 // PHASE 8 - SHORT VIDEOS API
 // ========================================

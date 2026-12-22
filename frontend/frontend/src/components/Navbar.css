@@ -369,3 +369,42 @@ button:focus-visible {
     font-size: 12px;
   }
 }
+/* Desktop Logout Visibility Fix */
+@media (min-width: 901px) {
+  .ott-navbar {
+    flex-wrap: nowrap;
+  }
+
+  .nav-brand {
+    flex-shrink: 0;
+  }
+
+  .nav-links {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .nav-actions {
+    display: flex !important;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 10px;
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .nav-user,
+  .logout-btn {
+    display: flex !important;
+    flex-shrink: 0;
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .logout-btn {
+    min-width: 95px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+}

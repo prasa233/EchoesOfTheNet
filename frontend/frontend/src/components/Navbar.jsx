@@ -120,10 +120,18 @@ function Navbar({
           <span>{user?.username || "Viewer"}</span>
         </div>
 
-        <button className="logout-btn" onClick={onLogout}>
-          <LogOut size={17} />
-          <span>Logout</span>
-        </button>
+        <button
+  type="button"
+  className="logout-btn"
+  onClick={() => {
+    setMenuOpen(false);
+    onLogout?.();
+  }}
+  aria-label="Logout"
+>
+  <LogOut size={17} />
+  <span>Logout</span>
+</button>
       </div>
     </nav>
   );

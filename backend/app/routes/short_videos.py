@@ -1,7 +1,5 @@
+
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
-from pathlib import Path
-from uuid import uuid4
-import shutil
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
@@ -9,27 +7,16 @@ from app.database import get_db
 from app.models import Video, User
 from app.schemas import ShortVideoCreate
 from app.auth.routes import get_current_user
+from app.storage.video_storage import save_video_upload, BACKEND_DIR
+
 
 router = APIRouter(
     prefix="/api/short-videos",
     tags=["Short Videos"]
 )
-# ========================================
-# PHASE 8 - LOCAL VIDEO UPLOAD SETTINGS
-# ========================================
-
-BASE_DIR = Path(__file__).resolve().parents[2]
-UPLOAD_DIR = BASE_DIR / "uploads" / "short-videos"
-
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-
-ALLOWED_VIDEO_TYPES = {
-    "video/mp4",
-    "video/webm",
-    "video/quicktime"
-}
 
 MAX_VIDEO_SIZE = 100 * 1024 * 1024  # 100 MB
+
 
 def get_short_video_or_404(video_id: int, db: Session):
     video = db.query(Video).filter(
@@ -45,6 +32,7 @@ def get_short_video_or_404(video_id: int, db: Session):
         )
 
     return video
+
 
 # GET ALL SHORT VIDEOS
 @router.get("/")
@@ -76,7 +64,8 @@ def get_short_videos(db: Session = Depends(get_db)):
 
     return result
 
-# CREATE SHORT VIDEO
+
+# CREATE SHORT VIDEO USING URL
 @router.post("/")
 def create_short_video(
     data: ShortVideoCreate,
@@ -103,12 +92,10 @@ def create_short_video(
         "video_id": video.id
     }
 
-# ========================================
-# UPLOAD SHORT VIDEO FROM PC / MOBILE
-# ========================================
 
+# UPLOAD SHORT VIDEO FROM PC / MOBILE
 @router.post("/upload")
-def upload_short_video(
+async def upload_short_video(
     title: str = Form(...),
     file: UploadFile = File(...),
     description: str = Form(""),
@@ -117,55 +104,20 @@ def upload_short_video(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    if file.content_type not in ALLOWED_VIDEO_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail="Only MP4, WebM and MOV videos are allowed"
-        )
-
-    extension = Path(file.filename or "").suffix.lower()
-
-    allowed_extensions = {".mp4", ".webm", ".mov"}
-
-    if extension not in allowed_extensions:
-        raise HTTPException(
-            status_code=400,
-            detail="Unsupported video file extension"
-        )
-
-    filename = f"{uuid4().hex}{extension}"
-    file_path = UPLOAD_DIR / filename
-    file_size = 0
+    saved_upload = None
 
     try:
-        with open(file_path, "wb") as destination:
-            while True:
-                chunk = file.file.read(1024 * 1024)
-
-                if not chunk:
-                    break
-
-                file_size += len(chunk)
-
-                if file_size > MAX_VIDEO_SIZE:
-                    raise HTTPException(
-                        status_code=413,
-                        detail="Video size must not exceed 100 MB"
-                    )
-
-                destination.write(chunk)
-
-        if file_size == 0:
-            raise HTTPException(
-                status_code=400,
-                detail="Uploaded video is empty"
-            )
+        saved_upload = await save_video_upload(
+            upload=file,
+            category="short-videos",
+            max_size_bytes=MAX_VIDEO_SIZE
+        )
 
         video = Video(
             user_id=current_user.id,
             title=title,
             description=description,
-            video_url=f"/uploads/short-videos/{filename}",
+            video_url=saved_upload["video_url"],
             thumbnail_url=thumbnail_url or None,
             language_id=language_id,
             video_type="short",
@@ -185,13 +137,18 @@ def upload_short_video(
     except Exception:
         db.rollback()
 
-        if file_path.exists():
-            file_path.unlink()
+        if saved_upload:
+            file_path = (
+                BACKEND_DIR
+                / "uploads"
+                / "short-videos"
+                / saved_upload["filename"]
+            )
+
+            if file_path.exists():
+                file_path.unlink()
 
         raise
-
-    finally:
-        file.file.close()
 
 
 # INCREMENT SHORT VIDEO VIEW

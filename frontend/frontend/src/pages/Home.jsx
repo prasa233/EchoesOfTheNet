@@ -18,6 +18,7 @@ import {
 import Navbar from "../components/Navbar";
 
 
+
 import {
   getMovies,
   getWebSeries,
@@ -53,6 +54,7 @@ import Notifications from "./Notifications";
 import Reels from "./Reels";
 import ShortVideos from "./ShortVideos";
 import Slideshow from "./Slideshow";
+import AdminDashboard from "./AdminDashboard";
 // ==================================================
 // HELPERS
 // ==================================================
@@ -628,44 +630,49 @@ const [globalLanguage, setGlobalLanguage] = useState("");
   // ==================================================
 
   const handleNavigate = (section) => {
-    setActivePage(section);
-    setNotice("");
+  setActivePage(section);
+  setNotice("");
 
-    if (section === "My List") {
-      loadWatchlist();
-      return;
-    }
-    if (section === "Notifications") {
-  return;
-}
+  if (section === "My List") {
+    loadWatchlist();
+    return;
+  }
 
-    if (section === "Home") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
+  if (
+    section === "Notifications" ||
+    section === "Admin Dashboard" ||
+    section === "Profile"
+  ) {
+    return;
+  }
 
-    const sectionIds = {
-      Movies: "movies",
-      "Web Series": "series",
-      Reels: "continue-watching",
-      "Continue Watching": "continue-watching",
-      "Watch History": "watch-history",
-      Search: "search",
-      "Recommended For You": "recommendations",
-      "Trending Movies": "trending-movies",
-      "Popular Telugu Movies": "popular-telugu"
-    };
+  if (section === "Home") {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
 
-    const id = sectionIds[section];
-
-    if (id) {
-      setTimeout(() => {
-        document.getElementById(id)?.scrollIntoView({
-          behavior: "smooth"
-        });
-      }, 0);
-    }
+  const sectionIds = {
+    Movies: "movies",
+    "Web Series": "series",
+    Reels: "continue-watching",
+    "Continue Watching": "continue-watching",
+    "Watch History": "watch-history",
+    Search: "search",
+    "Recommended For You": "recommendations",
+    "Trending Movies": "trending-movies",
+    "Popular Telugu Movies": "popular-telugu"
   };
+
+  const id = sectionIds[section];
+
+  if (id) {
+    setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({
+        behavior: "smooth"
+      });
+    }, 0);
+  }
+};
 
   // ==================================================
   // SEARCH AND FILTERS
@@ -923,7 +930,6 @@ const [globalLanguage, setGlobalLanguage] = useState("");
     lastProgressSaveRef.current = getSavedPosition(movie.id);
     pendingProgressRef.current = null;
 
-    setMovieSubtitles([]);
     setPlayerMovie(movie);
     setNotice("");
     loadMovieSubtitles(movie.id);
@@ -1294,7 +1300,6 @@ const [globalLanguage, setGlobalLanguage] = useState("");
       episodeLastSaveRef.current = savedPosition;
       episodePendingProgressRef.current = null;
 
-      setEpisodeSubtitles([]);
       setPlayerEpisode(fullEpisode);
       loadEpisodeSubtitles(episode.id);
     } catch (error) {
@@ -1439,10 +1444,34 @@ const [globalLanguage, setGlobalLanguage] = useState("");
   onLanguageChange={setGlobalLanguage}
 />
 
-      <main>
-  {activePage === "Slideshow" ? (
-  <Slideshow />
-) : activePage === "Short Videos" ? (
+
+  <main>
+  {activePage === "Admin Dashboard" ? (
+    user?.role?.toLowerCase() === "admin" ? (
+      <AdminDashboard />
+    ) : (
+      <section className="content-section">
+        <h2>Access Denied</h2>
+        <p>Admin access is required to view this page.</p>
+      </section>
+    )
+  ) : activePage === "Slideshow" ? (
+    <Slideshow />
+  ) : activePage === "Short Videos" ? (
+    <ShortVideos
+      user={user}
+      token={getAuthToken()}
+      globalLanguage={globalLanguage}
+    />
+  ) : activePage === "Reels" ? (
+    <Reels
+      user={user}
+      token={getAuthToken()}
+      globalLanguage={globalLanguage}
+    />
+  ) : activePage === "Notifications" ? (
+    <Notifications />
+  ) : activePage === "My List" ? (
 
   <ShortVideos
   user={user}
@@ -2131,7 +2160,11 @@ const [globalLanguage, setGlobalLanguage] = useState("");
             <h2>{playerMovie.title}</h2>
             <video
              ref={videoRef}
-             src={playerMovie.video_url}
+             src={
+  playerMovie.video_url?.startsWith("http")
+    ? playerMovie.video_url
+    : `http://127.0.0.1:8000${playerMovie.video_url}`
+}
              controls
              autoPlay
              playsInline
@@ -2145,16 +2178,17 @@ const [globalLanguage, setGlobalLanguage] = useState("");
               onTimeUpdate={handleVideoTimeUpdate}
               onPause={handleVideoPause}
             >
-              {movieSubtitles.map((subtitle, index) => (
-                <track
-                  key={subtitle.id}
-                  kind="subtitles"
-                  src={subtitle.subtitle_url}
-                  srcLang={subtitle.language_code || "en"}
-                  label={subtitle.language_name || "Subtitle"}
-                  default={index === 0}
-                />
-              ))}
+            {movieSubtitles.map((subtitle, index) => (
+  <track
+    key={subtitle.id || index}
+    kind="subtitles"
+    src={subtitle.file_url || subtitle.subtitle_url}
+    srcLang={subtitle.language_code || "en"}
+    label={subtitle.language_name || "Subtitles"}
+    default={index === 0}
+  />
+))}
+
 
   Your browser does not support HTML video.
 </video>
@@ -2192,9 +2226,15 @@ const [globalLanguage, setGlobalLanguage] = useState("");
 
             {playerEpisode.video_url ? (
               <video
-                ref={episodeVideoRef}
-                src={playerEpisode.video_url}
-                controls
+             ref={episodeVideoRef}
+src={
+  playerEpisode.video_url?.startsWith("http")
+    ? playerEpisode.video_url
+    : `http://127.0.0.1:8000${playerEpisode.video_url}`
+}
+            crossOrigin="anonymous"
+
+               controls
                 autoPlay
                 playsInline
                 style={{
@@ -2207,17 +2247,6 @@ const [globalLanguage, setGlobalLanguage] = useState("");
                 onTimeUpdate={handleEpisodeTimeUpdate}
                 onPause={handleEpisodePause}
               >
-                {episodeSubtitles.map((subtitle, index) => (
-                  <track
-                    key={subtitle.id}
-                    kind="subtitles"
-                    src={subtitle.subtitle_url}
-                    srcLang={subtitle.language_code || "en"}
-                    label={subtitle.language_name || "Subtitle"}
-                    default={index === 0}
-                  />
-                ))}
-
                 Your browser does not support HTML video.
               </video>
             ) : (

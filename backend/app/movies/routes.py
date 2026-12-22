@@ -1,7 +1,8 @@
 
 from typing import Optional
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -26,9 +27,13 @@ from app.models import (
     WatchHistory,
     Watchlist
 )
-from app.auth.routes import get_current_user
+
+from app.auth.routes import get_current_user, get_current_admin
+from app.storage.video_storage import save_video_upload, BACKEND_DIR
 
 
+MAX_MOVIE_VIDEO_SIZE = 500 * 1024 * 1024  # 500 MB
+MAX_EPISODE_VIDEO_SIZE = 500 * 1024 * 1024  # 500 MB
 router = APIRouter(
     prefix="/api",
     tags=["OTT Content"]
@@ -51,7 +56,116 @@ def movie_response(movie):
         "category_id": movie.category_id
     }
 
+@router.post("/movies/{movie_id}/upload")
+async def upload_movie_video(
+    movie_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    saved_upload = None
 
+    try:
+        movie = db.query(Movie).filter(
+            Movie.id == movie_id
+        ).first()
+
+        if not movie:
+            raise HTTPException(
+                status_code=404,
+                detail="Movie not found"
+            )
+
+        saved_upload = await save_video_upload(
+            upload=file,
+            category="movies",
+            max_size_bytes=MAX_MOVIE_VIDEO_SIZE
+        )
+
+        old_video_url = movie.video_url
+
+        movie.video_url = saved_upload["video_url"]
+
+        db.commit()
+        db.refresh(movie)
+
+        return {
+            "message": "Movie video uploaded successfully",
+            "movie_id": movie.id,
+            "title": movie.title,
+            "video_url": movie.video_url,
+            "file_size": saved_upload["file_size"]
+        }
+
+    except Exception:
+        db.rollback()
+
+        if saved_upload:
+            file_path = (
+                BACKEND_DIR
+                / "uploads"
+                / "movies"
+                / saved_upload["filename"]
+            )
+
+            if file_path.exists():
+                file_path.unlink()
+
+        raise
+@router.post("/episodes/{episode_id}/upload")
+async def upload_episode_video(
+    episode_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    saved_upload = None
+
+    try:
+        episode = db.query(Episode).filter(
+            Episode.id == episode_id
+        ).first()
+
+        if not episode:
+            raise HTTPException(
+                status_code=404,
+                detail="Episode not found"
+            )
+
+        saved_upload = await save_video_upload(
+            upload=file,
+            category="episodes",
+            max_size_bytes=MAX_EPISODE_VIDEO_SIZE
+        )
+
+        episode.video_url = saved_upload["video_url"]
+
+        db.commit()
+        db.refresh(episode)
+
+        return {
+            "message": "Episode video uploaded successfully",
+            "episode_id": episode.id,
+            "title": episode.title,
+            "video_url": episode.video_url,
+            "file_size": saved_upload["file_size"]
+        }
+
+    except Exception:
+        db.rollback()
+
+        if saved_upload:
+            file_path = (
+                BACKEND_DIR
+                / "uploads"
+                / "episodes"
+                / saved_upload["filename"]
+            )
+
+            if file_path.exists():
+                file_path.unlink()
+
+        raise
 # ==========================================
 # 1. GET ALL PUBLISHED MOVIES
 # ==========================================
@@ -716,6 +830,55 @@ def get_movie_recommendations(
         "total": min(len(recommendations), limit),
         "recommendations": recommendations[:limit]
     }
+
+# ==========================================
+# SAVE OR UPDATE MOVIE WATCH PROGRESS
+# ==========================================
+
+@router.post("/watch-history/")
+def save_movie_watch_progress(
+    data: WatchProgressCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+    movie = db.query(Movie).filter(
+        Movie.id == data.movie_id,
+        Movie.is_published.is_(True)
+    ).first()
+
+    if movie is None:
+        raise HTTPException(404, "Movie not found")
+
+
+
+    history = db.query(WatchHistory).filter(
+        WatchHistory.user_id == user.id,
+        WatchHistory.movie_id == data.movie_id
+    ).first()
+
+    if history:
+        history.progress_seconds = data.progress_seconds
+        history.watched_at = func.now()
+        message = "Movie progress updated successfully"
+    else:
+        history = WatchHistory(
+            user_id=user.id,
+            movie_id=data.movie_id,
+            progress_seconds=data.progress_seconds
+        )
+        db.add(history)
+        message = "Movie progress saved successfully"
+
+    db.commit()
+    db.refresh(history)
+
+    return {
+        "message": message,
+        "movie_id": data.movie_id,
+        "user_id": user.id,
+        "progress_seconds": history.progress_seconds
+    }
+
 
 # ==========================================
 # 12. GET USER WATCH HISTORY
