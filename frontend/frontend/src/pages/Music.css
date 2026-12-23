@@ -1,0 +1,164 @@
+
+.music-page {
+  color: #f5f5f7;
+  padding: 28px;
+}
+
+.music-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 25px;
+}
+
+.music-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: white;
+  margin: 10px 0;
+}
+
+.music-heading h2 svg {
+  color: #14b8a6;
+}
+
+.music-heading p {
+  color: #aaa;
+}
+
+.music-heading button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #14b8a6;
+  color: #071b19;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.music-heading button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.music-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 25px;
+}
+
+.music-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #ddd;
+  font-size: 14px;
+}
+
+.music-filters select {
+  min-width: 190px;
+  padding: 11px 14px;
+  border: 1px solid #39394d;
+  border-radius: 8px;
+  background: #171725;
+  color: white;
+  outline: none;
+}
+
+.music-filters select:focus {
+  border-color: #14b8a6;
+}
+
+.music-list {
+  display: grid;
+  gap: 15px;
+}
+
+.music-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px;
+  background: #171725;
+  border: 1px solid #303044;
+  border-radius: 12px;
+}
+
+.music-track-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #14b8a622;
+  color: #14b8a6;
+}
+
+.music-track-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.music-track-info h3 {
+  color: white;
+  margin: 0 0 6px;
+}
+
+.music-track-info p {
+  color: #aaa;
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+
+.music-track-info audio {
+  display: block;
+  width: 100%;
+  max-width: 550px;
+}
+
+.music-empty,
+.music-message,
+.music-error {
+  text-align: center;
+  padding: 45px 20px;
+  color: #aaa;
+}
+
+.music-empty svg {
+  color: #14b8a6;
+}
+
+.music-empty h3 {
+  color: white;
+}
+
+.music-error {
+  color: #ff667d;
+}
+
+@media (max-width: 600px) {
+  .music-page {
+    padding: 16px;
+  }
+
+  .music-filters {
+    flex-direction: column;
+  }
+
+  .music-filters select {
+    width: 100%;
+  }
+
+  .music-card {
+    padding: 12px;
+    gap: 10px;
+  }
+}

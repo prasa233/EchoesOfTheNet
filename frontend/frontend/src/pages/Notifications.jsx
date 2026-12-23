@@ -20,7 +20,8 @@ import {
 
 import "./Notifications.css";
 
-const API_BASE = "http://127.0.0.1:8000/api/notifications";
+import { API_BASE_URL } from "../config";
+const API_BASE = `${API_BASE_URL}/notifications`;
 
 const getToken = () =>
   localStorage.getItem("access_token") ||

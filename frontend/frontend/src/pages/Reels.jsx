@@ -265,28 +265,33 @@ console.log("Filtered Reels Count:", filteredReels.length);
         </button>
       </div>
 
-      <div className="reels-language-bar">
-        <button
-          className={selectedLanguage === "all" ? "selected" : ""}
-          onClick={() => setSelectedLanguage("all")}
-        >
-          All Languages
-        </button>
+     {/* LANGUAGE FILTER */}
+<div className="reels-language-bar">
+  <button
+    type="button"
+    className={`reels-language-btn ${
+      selectedLanguage === "all" ? "selected" : ""
+    }`}
+    onClick={() => setSelectedLanguage("all")}
+  >
+    All Languages
+  </button>
 
-        {LANGUAGES.map((language) => (
-          <button
-            key={language.id}
-            className={
-              Number(selectedLanguage) === language.id
-                ? "selected"
-                : ""
-            }
-            onClick={() => setSelectedLanguage(String(language.id))}
-          >
-            {language.name}
-          </button>
-        ))}
-      </div>
+  {LANGUAGES.map((language) => (
+    <button
+      type="button"
+      key={language.id}
+      className={`reels-language-btn ${
+        String(selectedLanguage) === String(language.id)
+          ? "selected"
+          : ""
+      }`}
+      onClick={() => setSelectedLanguage(String(language.id))}
+    >
+      {language.name}
+    </button>
+  ))}
+</div>
 
       {error && (
         <div className="reels-message" role="status">

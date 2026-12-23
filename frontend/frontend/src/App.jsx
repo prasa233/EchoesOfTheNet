@@ -2,8 +2,9 @@ import { useState, useEffect } from "react";
 import axios from "axios";
 import "./App.css";
 import Home from "./pages/Home";
+import { API_BASE_URL } from "./config";
 
-const API = "http://127.0.0.1:8000/api/auth";
+const API = `${API_BASE_URL}/auth`;
 
 function App() {
   const [mode, setMode] = useState("login");

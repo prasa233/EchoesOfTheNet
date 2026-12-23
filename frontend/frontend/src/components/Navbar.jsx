@@ -1,25 +1,29 @@
 
-import "./Navbar.css";
-import { useState } from "react";
+import React, { useState } from "react";
 
 import {
   Home,
   Film,
   Tv,
-  Clapperboard,
   Bookmark,
   Bell,
+  Clapperboard,
+  Video,
+  Images,
+  Music2,
+  Languages,
   Search,
   User,
-  LogOut,
   Menu,
   X,
-  Images,
+  LogOut,
   ShieldCheck
 } from "lucide-react";
 
-function Navbar({
-  user,
+import "./Navbar.css";
+
+export default function Navbar({
+  user = null,
   onLogout,
   onNavigate,
   activePage = "Home",
@@ -30,111 +34,166 @@ function Navbar({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
-    const navItems = [
-    { name: "Home", icon: Home },
-    { name: "Movies", icon: Film },
-    { name: "Web Series", icon: Tv },
-    { name: "My List", icon: Bookmark },
-    { name: "Notifications", icon: Bell },
-    { name: "Reels", icon: Clapperboard },
-    { name: "Short Videos", icon: Clapperboard },
-    { name: "Slideshow", icon: Images },
-
-    ...(user?.role === "admin"
-      ? [{ name: "Admin Dashboard", icon: ShieldCheck }]
-      : [])
+  const navigationItems = [
+    { name: "Home", icon: Home, color: "#ff416c" },
+    { name: "Movies", icon: Film, color: "#f97316" },
+    { name: "Web Series", icon: Tv, color: "#8b5cf6" },
+    { name: "Reels", icon: Clapperboard, color: "#a855f7" },
+    { name: "Short Videos", icon: Video, color: "#38bdf8" },
+    { name: "Slideshow", icon: Images, color: "#f59e0b" },
+    { name: "Photos", icon: Images, color: "#ec4899" },
+    { name: "Music", icon: Music2, color: "#14b8a6" },
+    { name: "My List", icon: Bookmark, color: "#22c55e" },
+    { name: "Notifications", icon: Bell, color: "#fb7185" },
+    { name: "Search", icon: Search, color: "#facc15" }
   ];
+
+  const handleNavigation = (page) => {
+    setMenuOpen(false);
+    onNavigate?.(page);
+  };
+
+  const handleLogout = () => {
+    setMenuOpen(false);
+    onLogout?.();
+  };
+
+  const userName =
+    user?.name || user?.username || user?.email || "Guest";
+
+  const isAdmin =
+    user?.role?.toLowerCase() === "admin" ||
+    user?.is_admin === true;
+
   return (
-    <nav className="ott-navbar">
-      <div className="nav-brand">
+    <header className="ott-navbar">
+
+      {/* BRAND */}
+      <button
+        type="button"
+        className="nav-brand"
+        onClick={() => handleNavigation("Home")}
+      >
         <h2>
           ECHOES <span>OF THE NET</span>
         </h2>
-      </div>
-
-      <button
-        className="mobile-menu-btn"
-        onClick={() => setMenuOpen(!menuOpen)}
-        aria-label="Toggle navigation"
-      >
-        {menuOpen ? <X /> : <Menu />}
       </button>
 
-      <div className={`nav-links ${menuOpen ? "open" : ""}`}>
-        {navItems.map((item) => {
+      {/* MOBILE MENU */}
+      <button
+        type="button"
+        className="mobile-menu-btn"
+        onClick={() => setMenuOpen((previous) => !previous)}
+        aria-label="Toggle navigation menu"
+        aria-expanded={menuOpen}
+      >
+        {menuOpen ? <X size={24} /> : <Menu size={24} />}
+      </button>
+
+      {/* NAVIGATION */}
+      <nav
+        className={`nav-links ${menuOpen ? "open" : ""}`}
+        aria-label="Main navigation"
+      >
+        {navigationItems.map((item) => {
           const Icon = item.icon;
 
           return (
             <button
+              type="button"
               key={item.name}
               className={`nav-link ${
                 activePage === item.name ? "active" : ""
               }`}
-              onClick={() => {
-                onNavigate?.(item.name);
-                setMenuOpen(false);
-              }}
+              style={{ "--icon-color": item.color }}
+              onClick={() => handleNavigation(item.name)}
             >
-              <Icon size={17} />
-<span>{item.name}</span>
+              <Icon
+                className="nav-item-icon"
+                size={19}
+                strokeWidth={2.2}
+              />
 
-{item.name === "Notifications" &&
-  unreadNotificationCount > 0 && (
-    <span className="nav-notification-badge">
-      {unreadNotificationCount > 99
-        ? "99+"
-        : unreadNotificationCount}
-    </span>
-)}
+              <span className="nav-item-text">
+                {item.name}
+              </span>
+
+              {item.name === "Notifications" &&
+                unreadNotificationCount > 0 && (
+                  <span className="nav-notification-badge">
+                    {unreadNotificationCount > 99
+                      ? "99+"
+                      : unreadNotificationCount}
+                  </span>
+                )}
             </button>
           );
         })}
-      </div>
 
+        {isAdmin && (
+          <button
+            type="button"
+            className={`nav-link ${
+              activePage === "Admin Dashboard" ? "active" : ""
+            }`}
+            onClick={() => handleNavigation("Admin Dashboard")}
+          >
+            <ShieldCheck
+              className="nav-item-icon"
+              size={19}
+              strokeWidth={2.2}
+            />
+            <span className="nav-item-text">
+              Admin Panel
+            </span>
+          </button>
+        )}
+      </nav>
+
+      {/* RIGHT ACTIONS */}
       <div className="nav-actions">
+
         <div className="nav-language">
+  <Languages size={19} />
+
   <select
+    aria-label="Select language"
     value={globalLanguage}
-    onChange={(e) => onLanguageChange?.(e.target.value)}
-    aria-label="Select preferred language"
+    onChange={(event) =>
+      onLanguageChange?.(event.target.value)
+    }
   >
     <option value="">All Languages</option>
 
     {languages.map((language) => (
-      <option key={language.id} value={language.id}>
+      <option key={language.id} value={String(language.id)}>
         {language.name}
       </option>
     ))}
   </select>
 </div>
+
         <button
-          className="nav-icon-btn"
-          aria-label="Search"
-          onClick={() => onNavigate?.("Search")}
+          type="button"
+          className="nav-user"
+          onClick={() => handleNavigation("Profile")}
         >
-          <Search size={20} />
+          <User size={19} />
+          <span>{userName}</span>
         </button>
 
-        <div className="nav-user">
-          <User size={18} />
-          <span>{user?.username || "Viewer"}</span>
-        </div>
+        {user && (
+          <button
+            type="button"
+            className="logout-btn"
+            onClick={handleLogout}
+          >
+            <LogOut size={18} />
+            <span>Logout</span>
+          </button>
+        )}
 
-        <button
-  type="button"
-  className="logout-btn"
-  onClick={() => {
-    setMenuOpen(false);
-    onLogout?.();
-  }}
-  aria-label="Logout"
->
-  <LogOut size={17} />
-  <span>Logout</span>
-</button>
       </div>
-    </nav>
+    </header>
   );
 }
-
-export default Navbar;

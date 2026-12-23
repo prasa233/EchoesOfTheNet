@@ -55,6 +55,9 @@ import Reels from "./Reels";
 import ShortVideos from "./ShortVideos";
 import Slideshow from "./Slideshow";
 import AdminDashboard from "./AdminDashboard";
+import Photos from "./Photos";
+import Music from "./Music";
+import { API_BASE_URL, SERVER_URL } from "../config";
 // ==================================================
 // HELPERS
 // ==================================================
@@ -312,7 +315,7 @@ const [globalLanguage, setGlobalLanguage] = useState("");
 
       try {
         const response = await fetch(
-          "http://127.0.0.1:8000/api/notifications/unread-count",
+          `${API_BASE_URL}/notifications/unread-count`,
           {
             headers: {
               Authorization: `Bearer ${token}`
@@ -1444,8 +1447,7 @@ const [globalLanguage, setGlobalLanguage] = useState("");
   onLanguageChange={setGlobalLanguage}
 />
 
-
-  <main>
+<main>
   {activePage === "Admin Dashboard" ? (
     user?.role?.toLowerCase() === "admin" ? (
       <AdminDashboard />
@@ -1455,6 +1457,10 @@ const [globalLanguage, setGlobalLanguage] = useState("");
         <p>Admin access is required to view this page.</p>
       </section>
     )
+  ) : activePage === "Photos" ? (
+    <Photos />
+  ) : activePage === "Music" ? (
+    <Music />
   ) : activePage === "Slideshow" ? (
     <Slideshow />
   ) : activePage === "Short Videos" ? (
@@ -1473,20 +1479,7 @@ const [globalLanguage, setGlobalLanguage] = useState("");
     <Notifications />
   ) : activePage === "My List" ? (
 
-  <ShortVideos
-  user={user}
-  token={localStorage.getItem("access_token")}
-  globalLanguage={globalLanguage}
-/>
-) : activePage === "Reels" ? (
-  <Reels
-  user={user}
-  token={localStorage.getItem("access_token")}
-  globalLanguage={globalLanguage}
-/>
-) : activePage === "Notifications" ? (
-  <Notifications />
-) : activePage === "My List" ? (
+
           <section className="content-section my-list-page">
             <div className="section-heading">
               <div>
@@ -1584,7 +1577,7 @@ const [globalLanguage, setGlobalLanguage] = useState("");
                   </span>
 
                   <p className="hero-category">
-                    ORIGINAL MOVIE â€¢ 2026
+                    ORIGINAL MOVIE • 2026
                   </p>
 
                   <h1>
@@ -1596,7 +1589,7 @@ const [globalLanguage, setGlobalLanguage] = useState("");
                   <div className="hero-meta">
                     <span>2026</span>
                     <span>2h 15m</span>
-                    <span>Action â€¢ Adventure â€¢ Sci-Fi</span>
+                    <span>Action • Adventure • Sci-Fi</span>
                     <span className="hero-rating">
                       <Star size={14} fill="currentColor" />
                       9.2
@@ -1626,7 +1619,7 @@ const [globalLanguage, setGlobalLanguage] = useState("");
                       onClick={() =>
                         handleMoreInfo({
                           title: "Beyond the Unknown",
-                          genre: "Action â€¢ Adventure â€¢ Sci-Fi",
+                          genre: "Action • Adventure • Sci-Fi",
                           rating: "9.2",
                           description:
                             "An epic science-fiction adventure.",
@@ -2132,7 +2125,7 @@ const [globalLanguage, setGlobalLanguage] = useState("");
               </h2>
 
               <p>One World. Infinite Stories.</p>
-              <p>Â© 2026 Echoes Of The Net. All rights reserved.</p>
+              <p>© 2026 Echoes Of The Net. All rights reserved.</p>
             </footer>
           </>
         )}
@@ -2163,7 +2156,7 @@ const [globalLanguage, setGlobalLanguage] = useState("");
              src={
   playerMovie.video_url?.startsWith("http")
     ? playerMovie.video_url
-    : `http://127.0.0.1:8000${playerMovie.video_url}`
+    :  `${SERVER_URL}${playerMovie.video_url}`
 }
              controls
              autoPlay
@@ -2230,7 +2223,7 @@ const [globalLanguage, setGlobalLanguage] = useState("");
 src={
   playerEpisode.video_url?.startsWith("http")
     ? playerEpisode.video_url
-    : `http://127.0.0.1:8000${playerEpisode.video_url}`
+    : `${SERVER_URL}${playerEpisode.video_url}`
 }
             crossOrigin="anonymous"
 
@@ -2304,7 +2297,7 @@ src={
             <h2>{selectedMovie.title || "Untitled"}</h2>
 
             <p className="modal-meta">
-              ORIGINAL MOVIE â€¢{" "}
+              ORIGINAL MOVIE •{" "}
               {selectedMovie.release_year ||
                 selectedMovie.year ||
                 "Year not available"}

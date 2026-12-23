@@ -17,8 +17,8 @@ import {
   Clapperboard
 } from "lucide-react";
 import "./ShortVideos.css";
+import { SERVER_URL } from "../config";
 
-const API_ORIGIN = "http://127.0.0.1:8000";
 
 const LANGUAGES = [
   { id: 1, name: "Telugu" },
@@ -78,8 +78,8 @@ function getVideoSource(url = "") {
   }
 
   if (value.startsWith("/uploads/")) {
-    return { type: "video", url: `${API_ORIGIN}${value}` };
-  }
+  return { type: "video", url: `${SERVER_URL}${value}` };
+}
 
   if (/^https?:\/\//i.test(value)) {
     return { type: "link", url: value };

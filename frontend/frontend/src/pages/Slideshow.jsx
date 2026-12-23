@@ -9,7 +9,7 @@ import {
   createSlideshow,
 } from "../services/api";
 
-const SERVER_URL = "http://127.0.0.1:8000";
+import { SERVER_URL } from "../config";
 
 const Slideshow = () => {
   const [photos, setPhotos] = useState([]);
