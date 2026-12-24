@@ -142,3 +142,208 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ========================================
+   PHASE 13 - AUTOMATIC MOVIE SYNC
+======================================== */
+
+.movie-sync-card {
+  margin-top: 20px;
+  padding: 24px;
+  background: #171725;
+  border: 1px solid #303044;
+  border-radius: 14px;
+}
+
+.movie-sync-header,
+.sync-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.movie-sync-header h3,
+.sync-setting-row h4 {
+  margin: 0 0 7px;
+  color: #fff;
+}
+
+.movie-sync-header p,
+.sync-setting-row p {
+  margin: 0;
+  color: #aaa;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sync-refresh-btn,
+.sync-save-btn,
+.sync-run-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 17px;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sync-refresh-btn {
+  background: #303044;
+}
+
+.sync-save-btn {
+  background: #ff3158;
+}
+
+.sync-run-btn {
+  background: #2563eb;
+}
+
+.sync-refresh-btn:disabled,
+.sync-save-btn:disabled,
+.sync-run-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sync-controls {
+  margin-top: 25px;
+  border-top: 1px solid #303044;
+}
+
+.sync-setting-row {
+  padding: 22px 0;
+  border-bottom: 1px solid #303044;
+}
+
+.sync-setting-row select {
+  min-width: 160px;
+  padding: 11px;
+  color: #fff;
+  background: #090912;
+  border: 1px solid #39394f;
+  border-radius: 8px;
+}
+
+.sync-toggle {
+  position: relative;
+  display: inline-block;
+  width: 52px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.sync-toggle input {
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.sync-toggle-slider {
+  position: absolute;
+  inset: 0;
+  background: #555;
+  border-radius: 30px;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.sync-toggle-slider::before {
+  position: absolute;
+  content: "";
+  width: 20px;
+  height: 20px;
+  left: 4px;
+  top: 4px;
+  background: #fff;
+  border-radius: 50%;
+  transition: 0.3s;
+}
+
+.sync-toggle input:checked + .sync-toggle-slider {
+  background: #16a34a;
+}
+
+.sync-toggle input:checked + .sync-toggle-slider::before {
+  transform: translateX(24px);
+}
+
+.sync-toggle input:focus-visible + .sync-toggle-slider {
+  outline: 2px solid #ff3158;
+  outline-offset: 3px;
+}
+
+.sync-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.sync-info-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 18px;
+  background: #090912;
+  border: 1px solid #303044;
+  border-radius: 10px;
+}
+
+.sync-info-card svg {
+  color: #ff3158;
+}
+
+.sync-info-card span {
+  color: #aaa;
+  font-size: 13px;
+}
+
+.sync-info-card strong {
+  color: #fff;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.sync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.sync-info {
+  color: #aaa;
+}
+
+@media (max-width: 650px) {
+  .movie-sync-card {
+    padding: 16px;
+  }
+
+  .movie-sync-header,
+  .sync-setting-row {
+    align-items: flex-start;
+  }
+
+  .movie-sync-header {
+    flex-direction: column;
+  }
+
+  .sync-info-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sync-setting-row select {
+    min-width: 125px;
+  }
+
+  .sync-actions button {
+    flex: 1;
+  }
+}

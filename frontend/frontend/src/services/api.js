@@ -688,6 +688,40 @@ export const getAdminDashboard = async (token) => {
 
   return response.data;
 };
+
+// ========================================
+// PHASE 13 - AUTOMATIC MOVIE SYNC API
+// ========================================
+
+export const getMovieSyncSettings = async (token) => {
+  const response = await api.get(
+    "/admin/movie-sync/settings",
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+export const updateMovieSyncSettings = async (settings, token) => {
+  const response = await api.put(
+    "/admin/movie-sync/settings",
+    settings,
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+export const runMovieSync = async (token) => {
+  const response = await api.post(
+    "/admin/movie-sync/run",
+    {},
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
 // ==============================
 // DEFAULT EXPORT
 // ==============================

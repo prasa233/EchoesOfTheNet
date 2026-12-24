@@ -9,15 +9,22 @@ import {
   Activity,
   RefreshCw,
   ShieldCheck,
-  Upload
+  Upload,
+  Clock,
+  Save,
+  Play
 } from "lucide-react";
 
 import {
   getAdminDashboard,
   uploadMovieVideo,
   uploadEpisodeVideo,
-  uploadReelVideo
+  uploadReelVideo,
+  getMovieSyncSettings,
+  updateMovieSyncSettings,
+  runMovieSync
 } from "../services/api";
+
 
 import "./AdminDashboard.css";
 
@@ -42,6 +49,15 @@ function AdminDashboard() {
   const [progress, setProgress] = useState(0);
   const [uploadMessage, setUploadMessage] = useState("");
   const [uploadError, setUploadError] = useState("");
+  // PHASE 13 - MOVIE AUTO SYNC
+const [syncSettings, setSyncSettings] = useState(null);
+const [syncInterval, setSyncInterval] = useState(1);
+const [syncEnabled, setSyncEnabled] = useState(false);
+const [syncLoading, setSyncLoading] = useState(false);
+const [syncSaving, setSyncSaving] = useState(false);
+const [syncRunning, setSyncRunning] = useState(false);
+const [syncMessage, setSyncMessage] = useState("");
+const [syncError, setSyncError] = useState("");
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -70,12 +86,105 @@ function AdminDashboard() {
   };
 
   useEffect(() => {
-    loadDashboard();
-  }, []);
+  loadDashboard();
+  loadSyncSettings();
+}, []);
 
   const getToken = () =>
     localStorage.getItem("access_token") ||
     localStorage.getItem("token");
+
+  // ========================================
+  // PHASE 13 - MOVIE AUTO SYNC FUNCTIONS
+  // ========================================
+
+  const loadSyncSettings = async () => {
+    const token = getToken();
+
+    if (!token) return;
+
+    setSyncLoading(true);
+    setSyncError("");
+
+    try {
+      const data = await getMovieSyncSettings(token);
+
+      setSyncSettings(data);
+      setSyncInterval(data.interval_hours);
+      setSyncEnabled(data.is_enabled);
+    } catch (err) {
+      setSyncError(
+        err.response?.data?.detail ||
+        "Unable to load movie sync settings."
+      );
+    } finally {
+      setSyncLoading(false);
+    }
+  };
+
+  const handleSaveSyncSettings = async () => {
+    const token = getToken();
+
+    if (!token) {
+      setSyncError("Please login again.");
+      return;
+    }
+
+    setSyncSaving(true);
+    setSyncMessage("");
+    setSyncError("");
+
+    try {
+      await updateMovieSyncSettings(
+        {
+          interval_hours: Number(syncInterval),
+          is_enabled: syncEnabled
+        },
+        token
+      );
+
+      setSyncMessage("Movie sync settings saved successfully!");
+      await loadSyncSettings();
+    } catch (err) {
+      setSyncError(
+        err.response?.data?.detail ||
+        "Unable to save movie sync settings."
+      );
+    } finally {
+      setSyncSaving(false);
+    }
+  };
+
+  const handleRunMovieSync = async () => {
+    const token = getToken();
+
+    if (!token) {
+      setSyncError("Please login again.");
+      return;
+    }
+
+    setSyncRunning(true);
+    setSyncMessage("");
+    setSyncError("");
+
+    try {
+      const result = await runMovieSync(token);
+
+      setSyncMessage(
+        result.message || "Movie sync completed successfully."
+      );
+
+      await loadSyncSettings();
+    } catch (err) {
+      setSyncError(
+        err.response?.data?.detail ||
+        "Movie sync failed. Please try again."
+      );
+    } finally {
+      setSyncRunning(false);
+    }
+  };
+
 
   const validateFile = (file) => {
     if (!file) {
@@ -284,6 +393,132 @@ function AdminDashboard() {
                 </div>
               );
             })}
+          </div>
+
+          {/* ========================================
+              PHASE 13 - AUTOMATIC MOVIE SYNC UI
+          ======================================== */}
+
+          <h2 className="admin-section-title">
+            Automatic Movie Sync
+          </h2>
+
+          <div className="movie-sync-card">
+            <div className="movie-sync-header">
+              <div>
+                <h3>Movie Metadata Synchronization</h3>
+                <p>
+                  Automatically refresh existing movie information
+                  from the movie data provider.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="sync-refresh-btn"
+                onClick={loadSyncSettings}
+                disabled={syncLoading}
+              >
+                <RefreshCw size={16} />
+                Refresh
+              </button>
+            </div>
+
+            {syncLoading && (
+              <p className="sync-info">Loading sync settings...</p>
+            )}
+
+            {syncMessage && (
+              <div className="storage-success">
+                {syncMessage}
+              </div>
+            )}
+
+            {syncError && (
+              <div className="storage-error">
+                {syncError}
+              </div>
+            )}
+
+            <div className="sync-controls">
+              <div className="sync-setting-row">
+                <div>
+                  <h4>Automatic Sync</h4>
+                  <p>Enable or disable scheduled movie updates.</p>
+                </div>
+
+                <label className="sync-toggle">
+                  <input
+                    type="checkbox"
+                    checked={syncEnabled}
+                    onChange={(e) => setSyncEnabled(e.target.checked)}
+                    disabled={syncLoading || syncSaving}
+                  />
+                  <span className="sync-toggle-slider"></span>
+                </label>
+              </div>
+
+              <div className="sync-setting-row">
+                <div>
+                  <h4>Sync Interval</h4>
+                  <p>Choose how often movie metadata is refreshed.</p>
+                </div>
+
+                <select
+                  value={syncInterval}
+                  onChange={(e) => setSyncInterval(Number(e.target.value))}
+                  disabled={syncLoading || syncSaving}
+                >
+                  <option value={1}>Every 1 Hour</option>
+                  <option value={2}>Every 2 Hours</option>
+                  <option value={3}>Every 3 Hours</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="sync-info-grid">
+              <div className="sync-info-card">
+                <Clock size={20} />
+                <span>Last Synced</span>
+                <strong>
+                  {syncSettings?.last_synced_at
+                    ? new Date(syncSettings.last_synced_at).toLocaleString()
+                    : "Not synced yet"}
+                </strong>
+              </div>
+
+              <div className="sync-info-card">
+                <RefreshCw size={20} />
+                <span>Next Scheduled Sync</span>
+                <strong>
+                  {syncSettings?.next_sync_at
+                    ? new Date(syncSettings.next_sync_at).toLocaleString()
+                    : "Not scheduled"}
+                </strong>
+              </div>
+            </div>
+
+            <div className="sync-actions">
+              <button
+                type="button"
+                className="sync-save-btn"
+                onClick={handleSaveSyncSettings}
+                disabled={syncSaving || syncLoading}
+              >
+                <Save size={17} />
+                {syncSaving ? "Saving..." : "Save Settings"}
+              </button>
+
+              <button
+                type="button"
+                className="sync-run-btn"
+                onClick={handleRunMovieSync}
+                disabled={syncRunning || syncLoading}
+              >
+                <Play size={17} />
+                {syncRunning ? "Syncing..." : "Sync Now"}
+              </button>
+            </div>
           </div>
 
           <h2 className="admin-section-title">
