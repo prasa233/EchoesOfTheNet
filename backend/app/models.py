@@ -387,3 +387,47 @@ class Subtitle(Base):
         DateTime(timezone=True),
         server_default=func.now()
     )
+
+# ========================================
+# PHASE 13 - EXTERNAL MOVIE METADATA
+# ========================================
+
+class MovieExternalMetadata(Base):
+    __tablename__ = "movie_external_metadata"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    movie_id = Column(
+        Integer,
+        ForeignKey("movies.id"),
+        nullable=False
+    )
+
+    provider = Column(
+        String(50),
+        nullable=False,
+        default="omdb"
+    )
+
+    external_id = Column(
+        String(100),
+        nullable=False
+    )
+
+    last_synced_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "provider",
+            "external_id",
+            name="uq_movie_external_provider_id"
+        ),
+        UniqueConstraint(
+            "provider",
+            "movie_id",
+            name="uq_movie_external_provider_movie"
+        ),
+    )

@@ -25,11 +25,13 @@ from app.models import (
     MovieReview,
     User,
     WatchHistory,
-    Watchlist
+    Watchlist,
+    MovieExternalMetadata
 )
 
 from app.auth.routes import get_current_user, get_current_admin
 from app.storage.video_storage import save_video_upload, BACKEND_DIR
+from app.services.omdb import search_movie
 
 
 MAX_MOVIE_VIDEO_SIZE = 500 * 1024 * 1024  # 500 MB
@@ -1361,4 +1363,101 @@ def get_episode_progress(
         ),
         "duration_seconds": episode.duration_seconds,
         "watched": history is not None
+    }
+
+# ==========================================
+# PHASE 13 - OMDb ADMIN MOVIE IMPORT
+# ==========================================
+
+@router.post("/admin/omdb/import")
+def import_movie_from_omdb(
+    title: str,
+    year: Optional[int] = None,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    try:
+        metadata = search_movie(title, year)
+
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+    imdb_id = metadata.get("imdb_id")
+
+    if not imdb_id:
+        raise HTTPException(
+            status_code=502,
+            detail="IMDb ID missing from OMDb response."
+        )
+
+    existing_mapping = db.query(MovieExternalMetadata).filter_by(
+        provider="omdb",
+        external_id=imdb_id
+    ).first()
+
+    if existing_mapping:
+        return {
+            "message": "Movie already imported.",
+            "created": False,
+            "movie_id": existing_mapping.movie_id,
+            "imdb_id": imdb_id
+        }
+
+    release_year = None
+    year_text = str(metadata.get("year") or "")
+
+    if year_text[:4].isdigit():
+        release_year = int(year_text[:4])
+
+    existing_movie = db.query(Movie).filter(
+        func.lower(Movie.title) == metadata["title"].lower(),
+        Movie.release_year == release_year
+    ).first()
+
+    created = False
+
+    if existing_movie:
+        movie = existing_movie
+    else:
+        movie = Movie(
+            title=metadata["title"],
+            description=metadata.get("description"),
+            poster_url=metadata.get("poster_url"),
+            release_year=release_year,
+            is_published=False
+        )
+        db.add(movie)
+        db.flush()
+        created = True
+
+    mapping = MovieExternalMetadata(
+        movie_id=movie.id,
+        provider="omdb",
+        external_id=imdb_id
+    )
+
+    db.add(mapping)
+
+    try:
+        db.commit()
+        db.refresh(movie)
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Could not save movie metadata. Check for duplicate mapping."
+        )
+
+    return {
+        "message": "Movie metadata imported successfully.",
+        "created": created,
+        "published": movie.is_published,
+        "movie_id": movie.id,
+        "imdb_id": imdb_id,
+        "title": movie.title,
+        "release_year": movie.release_year
     }

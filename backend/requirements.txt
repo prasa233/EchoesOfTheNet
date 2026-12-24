@@ -11,3 +11,4 @@ python-jose[cryptography]
 python-multipart
 email-validator
 pwdlib[argon2]
+requests==2.34.2

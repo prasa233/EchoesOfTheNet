@@ -5,6 +5,7 @@ from app.models import (
     Language,
     Category,
     Movie,
+    MovieExternalMetadata,
     WebSeries,
     Episode,
     Video,
@@ -12,7 +13,8 @@ from app.models import (
     MovieRating,
     MovieReview,
     Watchlist,
-    Notification
+    Notification,
+    Subtitle
 )
 Base.metadata.create_all(bind=engine)
 
