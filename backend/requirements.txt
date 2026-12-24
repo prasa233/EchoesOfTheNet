@@ -12,3 +12,4 @@ python-multipart
 email-validator
 pwdlib[argon2]
 requests==2.34.2
+APScheduler==3.11.4

@@ -19,12 +19,25 @@ from app.routes.slideshow import router as slideshow_router
 from app.routes.languages import router as languages_router
 from app.routes.subtitles import router as subtitles_router
 from app.routes.admin import router as admin_router
+from contextlib import asynccontextmanager
+from app.services.movie_scheduler import (
+    start_movie_scheduler,
+    stop_movie_scheduler,
+)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    start_movie_scheduler()
+    try:
+        yield
+    finally:
+        stop_movie_scheduler()
+
 
 app = FastAPI(
     title="Echoes Of The Net API",
-    version="4.0.0"
+    version="4.0.0",
+    lifespan=lifespan
 )
-
 # ========================================
 # PHASE 8 - SHORT VIDEO FILE STORAGE
 # ========================================

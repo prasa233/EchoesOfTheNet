@@ -1,6 +1,23 @@
+# Python
 venv/
 __pycache__/
+*.pyc
 .env
+
+# Node
 node_modules/
 dist/
-*.pyc
+
+# Uploaded media
+backend/uploads/
+
+# Test cache
+.pytest_cache/
+
+# Local backups and temporary files
+backend/app/models_phase7_backup.py
+frontend/frontend/Home.jsx.txt
+backend/test_subtitle.vtt
+
+# Frontend environment secrets
+frontend/frontend/.env

@@ -1,7 +1,7 @@
 
 from sqlalchemy import (
     Column, Integer, String, Text, Boolean,
-    ForeignKey, DateTime, BigInteger, UniqueConstraint
+    ForeignKey, DateTime, BigInteger, UniqueConstraint, CheckConstraint
 )
 from sqlalchemy.sql import func
 
@@ -429,5 +429,52 @@ class MovieExternalMetadata(Base):
             "provider",
             "movie_id",
             name="uq_movie_external_provider_movie"
+        ),
+    )
+# ========================================
+# PHASE 13 - AUTOMATIC MOVIE SYNC SETTINGS
+# ========================================
+
+class ContentSyncSettings(Base):
+    __tablename__ = "content_sync_settings"
+
+    id = Column(Integer, primary_key=True, default=1)
+
+    content_type = Column(
+        String(30),
+        nullable=False,
+        default="movies"
+    )
+
+    interval_hours = Column(
+        Integer,
+        nullable=False,
+        default=1
+    )
+
+    is_enabled = Column(
+        Boolean,
+        nullable=False,
+        default=False
+    )
+
+    last_synced_at = Column(DateTime(timezone=True))
+
+    next_sync_at = Column(DateTime(timezone=True))
+
+    updated_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "interval_hours IN (1, 2, 3)",
+            name="ck_content_sync_interval"
+        ),
+        CheckConstraint(
+            "id = 1",
+            name="ck_content_sync_singleton"
         ),
     )
