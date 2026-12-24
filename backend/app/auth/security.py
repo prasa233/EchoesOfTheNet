@@ -16,7 +16,7 @@ if not SECRET_KEY:
     raise RuntimeError("JWT_SECRET_KEY is missing from .env")
 
 ALGORITHM = "HS256"
-EXPIRE_MINUTES = 30
+EXPIRE_MINUTES = 60 * 24  # 24 hours
 
 
 def hash_password(password: str) -> str:
