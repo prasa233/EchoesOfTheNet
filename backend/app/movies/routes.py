@@ -1,5 +1,4 @@
-
-from typing import Optional
+﻿from typing import Optional
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
@@ -9,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 
 from app.schemas import (
+    MovieCreate,
     MovieReviewCreate,
     MovieRatingCreate,
     WatchProgressCreate,
@@ -26,7 +26,8 @@ from app.models import (
     User,
     WatchHistory,
     Watchlist,
-    MovieExternalMetadata
+    MovieExternalMetadata,
+    Subtitle
 )
 
 from app.auth.routes import get_current_user, get_current_admin
@@ -34,7 +35,7 @@ from app.storage.video_storage import save_video_upload, BACKEND_DIR
 from app.services.omdb import search_movie
 
 
-MAX_MOVIE_VIDEO_SIZE = 500 * 1024 * 1024  # 500 MB
+MAX_MOVIE_VIDEO_SIZE = 20 * 1024 * 1024 * 1024  # 20 GB  
 MAX_EPISODE_VIDEO_SIZE = 500 * 1024 * 1024  # 500 MB
 router = APIRouter(
     prefix="/api",
@@ -57,6 +58,68 @@ def movie_response(movie):
         "language_id": movie.language_id,
         "category_id": movie.category_id
     }
+
+# ==========================================
+# PHASE 14 - ADMIN CREATE FULL-LENGTH MOVIE
+# ==========================================
+
+@router.post("/movies/")
+def create_movie(
+    data: MovieCreate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    language = db.query(Language).filter(
+        Language.id == data.language_id
+    ).first()
+
+    if not language:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid language ID"
+        )
+
+    category = db.query(Category).filter(
+        Category.id == data.category_id
+    ).first()
+
+    if not category:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid category ID"
+        )
+
+    movie = Movie(
+        title=data.title.strip(),
+        description=data.description,
+        poster_url=data.poster_url,
+        video_url=data.video_url,
+        release_year=data.release_year,
+        language_id=data.language_id,
+        category_id=data.category_id,
+        is_published=data.is_published
+    )
+
+    try:
+        db.add(movie)
+        db.commit()
+        db.refresh(movie)
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to create movie"
+        )
+
+    response = movie_response(movie)
+    response["is_published"] = movie.is_published
+
+    return {
+        "message": "Movie created successfully",
+        "movie": response
+    }
+
 
 @router.post("/movies/{movie_id}/upload")
 async def upload_movie_video(
@@ -1461,3 +1524,96 @@ def import_movie_from_omdb(
         "title": movie.title,
         "release_year": movie.release_year
     }
+
+
+# ==========================================
+# PHASE 14 - ADMIN DELETE MOVIE
+# ==========================================
+
+@router.delete("/movies/{movie_id}")
+def delete_movie(
+    movie_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    movie = db.query(Movie).filter(
+        Movie.id == movie_id
+    ).first()
+
+    if not movie:
+        raise HTTPException(
+            status_code=404,
+            detail="Movie not found"
+        )
+
+    # Identify an uploaded local movie file only.
+    video_file_path = None
+
+    if movie.video_url and movie.video_url.startswith(
+        "/uploads/movies/"
+    ):
+        upload_root = (
+            BACKEND_DIR / "uploads" / "movies"
+        ).resolve()
+
+        candidate = (
+            BACKEND_DIR / movie.video_url.lstrip("/")
+        ).resolve()
+
+        try:
+            candidate.relative_to(upload_root)
+            video_file_path = candidate
+        except ValueError:
+            video_file_path = None
+
+    try:
+        # Delete related movie records.
+        db.query(MovieRating).filter(
+            MovieRating.movie_id == movie_id
+        ).delete(synchronize_session=False)
+
+        db.query(MovieReview).filter(
+            MovieReview.movie_id == movie_id
+        ).delete(synchronize_session=False)
+
+        db.query(WatchHistory).filter(
+            WatchHistory.movie_id == movie_id
+        ).delete(synchronize_session=False)
+
+        db.query(Watchlist).filter(
+            Watchlist.movie_id == movie_id
+        ).delete(synchronize_session=False)
+
+        db.query(MovieExternalMetadata).filter(
+            MovieExternalMetadata.movie_id == movie_id
+        ).delete(synchronize_session=False)
+
+        db.query(Subtitle).filter(
+            Subtitle.content_id == movie_id,
+            Subtitle.content_type.in_(["movie", "movies"])
+        ).delete(synchronize_session=False)
+
+        db.delete(movie)
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to delete movie"
+        )
+
+    # Delete uploaded file after successful database commit.
+    if video_file_path and video_file_path.is_file():
+        try:
+            video_file_path.unlink()
+        except OSError:
+            # Database deletion succeeded; file cleanup can be retried.
+            pass
+
+    return {
+        "message": "Movie deleted successfully",
+        "movie_id": movie_id
+    }
+
+    

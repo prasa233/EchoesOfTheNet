@@ -22,13 +22,15 @@ import {
   uploadReelVideo,
   getMovieSyncSettings,
   updateMovieSyncSettings,
-  runMovieSync
+  runMovieSync,
+  getMovieFilters,
+  createMovie,
+  deleteMovie
 } from "../services/api";
 
-
 import "./AdminDashboard.css";
-
-const MAX_VIDEO_SIZE = 500 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 500 * 1024 * 1024; // 500 MB
+const MAX_MOVIE_VIDEO_SIZE = 20 * 1024 * 1024 * 1024; // 20 GB
 
 function AdminDashboard() {
   const [dashboard, setDashboard] = useState(null);
@@ -58,6 +60,50 @@ const [syncSaving, setSyncSaving] = useState(false);
 const [syncRunning, setSyncRunning] = useState(false);
 const [syncMessage, setSyncMessage] = useState("");
 const [syncError, setSyncError] = useState("");
+const [deleteMovieId, setDeleteMovieId] = useState("");
+// PHASE 14 - MOVIE CREATION
+const [movieFilters, setMovieFilters] = useState({
+  languages: [],
+  categories: []
+});
+
+const [newMovie, setNewMovie] = useState({
+  title: "",
+  description: "",
+  poster_url: "",
+  video_url: "",
+  release_year: "",
+  language_id: "",
+  category_id: "",
+  is_published: false
+});
+
+const [movieCreating, setMovieCreating] = useState(false);
+const [movieCreateMessage, setMovieCreateMessage] = useState("");
+const [movieCreateError, setMovieCreateError] = useState("");
+  // ========================================
+  // LOAD MOVIE FILTER OPTIONS
+  // ========================================
+
+  const loadMovieFilters = async () => {
+    try {
+      const data = await getMovieFilters();
+
+      setMovieFilters({
+        languages: data.languages || [],
+        categories: data.categories || []
+      });
+    } catch (err) {
+      setMovieCreateError(
+        err.response?.data?.detail ||
+        "Unable to load languages and genres."
+      );
+    }
+  };
+
+  // ========================================
+  // LOAD ADMIN DASHBOARD
+  // ========================================
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -74,6 +120,7 @@ const [syncError, setSyncError] = useState("");
 
       const data = await getAdminDashboard(token);
       setDashboard(data);
+
     } catch (err) {
       setError(
         err.response?.data?.detail ||
@@ -84,15 +131,159 @@ const [syncError, setSyncError] = useState("");
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-  loadDashboard();
-  loadSyncSettings();
-}, []);
+  
+   useEffect(() => {
+    loadDashboard();
+    loadSyncSettings();
+    loadMovieFilters();
+  }, []);
 
   const getToken = () =>
     localStorage.getItem("access_token") ||
     localStorage.getItem("token");
+    
+      const handleCreateMovie = async (event) => {
+  event.preventDefault();
+
+  setMovieCreateMessage("");
+  setMovieCreateError("");
+
+  const token = getToken();
+
+  if (!token) {
+    setMovieCreateError("Please login again.");
+    return;
+  }
+
+  if (!newMovie.title.trim()) {
+    setMovieCreateError("Movie title is required.");
+    return;
+  }
+
+  if (!newMovie.language_id || !newMovie.category_id) {
+    setMovieCreateError("Select language and genre.");
+    return;
+  }
+if (movieFile && !validateFile(movieFile, MAX_MOVIE_VIDEO_SIZE)) {
+    setMovieCreateError("Please select a valid video file.");
+    return;
+  }
+
+  setMovieCreating(true);
+
+  let createdMovieId = null;
+
+  try {
+    const payload = {
+      ...newMovie,
+      title: newMovie.title.trim(),
+      release_year: newMovie.release_year
+        ? Number(newMovie.release_year)
+        : null,
+      language_id: Number(newMovie.language_id),
+      category_id: Number(newMovie.category_id)
+    };
+
+    // Save movie details and URL
+    const result = await createMovie(payload, token);
+    createdMovieId = result.movie.id;
+
+    // Upload video when a file is selected
+    if (movieFile) {
+      const formData = new FormData();
+      formData.append("file", movieFile);
+
+      setBusy("movie");
+      setProgress(0);
+
+      await uploadMovieVideo(
+        createdMovieId,
+        formData,
+        token,
+        startProgress
+      );
+    }
+
+    setMovieCreateMessage(
+      `Movie created successfully! Movie ID: ${createdMovieId}`
+    );
+
+    setMovieFile(null);
+
+    setNewMovie({
+      title: "",
+      description: "",
+      poster_url: "",
+      video_url: "",
+      release_year: "",
+      language_id: "",
+      category_id: "",
+      is_published: false
+    });
+
+    await loadDashboard();
+
+  } catch (err) {
+    setMovieCreateError(
+      createdMovieId
+        ? `Movie ID ${createdMovieId} was created, but video upload may have failed. ${err.response?.data?.detail || ""}`
+        : err.response?.data?.detail || "Unable to create movie."
+    );
+  } finally {
+    setBusy("");
+    setMovieCreating(false);
+  }
+};
+
+const [movieDeleting, setMovieDeleting] = useState(false);
+const [movieDeleteMessage, setMovieDeleteMessage] = useState("");
+const [movieDeleteError, setMovieDeleteError] = useState("");
+
+const handleDeleteMovie = async (event) => {
+  event.preventDefault();
+
+  setMovieDeleteMessage("");
+  setMovieDeleteError("");
+
+  const token = getToken();
+  const id = Number(deleteMovieId);
+
+  if (!token) {
+    setMovieDeleteError("Please login again.");
+    return;
+  }
+
+  if (!Number.isInteger(id) || id <= 0) {
+    setMovieDeleteError("Enter a valid Movie ID.");
+    return;
+  }
+
+  const confirmed = window.confirm(
+    `Are you sure you want to permanently delete Movie ID ${id}? This action cannot be undone.`
+  );
+
+  if (!confirmed) return;
+
+  setMovieDeleting(true);
+
+  try {
+    const result = await deleteMovie(id, token);
+
+    setMovieDeleteMessage(
+      result.message || "Movie deleted successfully!"
+    );
+
+    setDeleteMovieId("");
+    await loadDashboard();
+  } catch (err) {
+    setMovieDeleteError(
+      err.response?.data?.detail || "Unable to delete movie."
+    );
+  } finally {
+    setMovieDeleting(false);
+  }
+};
+
 
   // ========================================
   // PHASE 13 - MOVIE AUTO SYNC FUNCTIONS
@@ -186,25 +377,31 @@ const [syncError, setSyncError] = useState("");
   };
 
 
-  const validateFile = (file) => {
-    if (!file) {
-      setUploadError("Please select a video file.");
-      return false;
-    }
+  const validateFile = (file, maxSize = MAX_VIDEO_SIZE) => {
+  if (!file) {
+    setUploadError("Please select a video file.");
+    return false;
+  }
 
-    if (!["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
-      setUploadError("Only MP4, WebM and MOV videos are supported.");
-      return false;
-    }
+  if (!["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
+    setUploadError("Only MP4, WebM and MOV videos are supported.");
+    return false;
+  }
 
-    if (file.size > MAX_VIDEO_SIZE) {
-      setUploadError("Maximum video size is 500 MB.");
-      return false;
-    }
+  if (file.size > maxSize) {
+    const limitGB = maxSize / (1024 * 1024 * 1024);
 
-    return true;
-  };
+    setUploadError(
+      maxSize === MAX_MOVIE_VIDEO_SIZE
+        ? "Maximum movie video size is 20 GB."
+        : "Maximum video size is 500 MB."
+    );
 
+    return false;
+  }
+
+  return true;
+};
   const startProgress = (event) => {
     if (event.total) {
       setProgress(
@@ -260,8 +457,11 @@ const [syncError, setSyncError] = useState("");
       formData.append("description", reelDescription);
       formData.append("language_id", languageId);
     }
+    const maxSize =
+  type === "movie" ? MAX_MOVIE_VIDEO_SIZE : MAX_VIDEO_SIZE;
 
-    if (!validateFile(file)) return;
+if (!validateFile(file, maxSize)) return;
+
 
     formData.append("file", file);
 
@@ -393,6 +593,175 @@ const [syncError, setSyncError] = useState("");
                 </div>
               );
             })}
+          </div>
+                    {/* ========================================
+              PHASE 14 - ADD FULL-LENGTH MOVIE
+          ======================================== */}
+
+          <h2 className="admin-section-title">
+            Add Full-Length Movie
+          </h2>
+
+          <div className="movie-create-card">
+            <form onSubmit={handleCreateMovie}>
+              <div className="movie-create-grid">
+
+                <div className="movie-create-field">
+                  <label>Movie Title *</label>
+                  <input
+                    type="text"
+                    placeholder="Enter movie title"
+                    value={newMovie.title}
+                    onChange={(e) =>
+                      setNewMovie({
+                        ...newMovie,
+                        title: e.target.value
+                      })
+                    }
+                    required
+                  />
+                </div>
+
+                <div className="movie-create-field">
+                  <label>Release Year</label>
+                  <input
+                    type="number"
+                    min="1888"
+                    max="2100"
+                    placeholder="2026,2025,2024,2023"
+                    value={newMovie.release_year}
+                    onChange={(e) =>
+                      setNewMovie({
+                        ...newMovie,
+                        release_year: e.target.value
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="movie-create-field">
+                  <label> All Language *</label>
+                  <select
+                    value={newMovie.language_id}
+                    onChange={(e) =>
+                      setNewMovie({
+                        ...newMovie,
+                        language_id: e.target.value
+                      })
+                    }
+                    required
+                  >
+                    <option value="">Select Language</option>
+                    {movieFilters.languages.map((language) => (
+                      <option key={language.id} value={language.id}>
+                        {language.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="movie-create-field">
+                  <label>Genre *</label>
+                  <select
+                    value={newMovie.category_id}
+                    onChange={(e) =>
+                      setNewMovie({
+                        ...newMovie,
+                        category_id: e.target.value
+                      })
+                    }
+                    required
+                  >
+                    <option value="">Select Genre</option>
+                    {movieFilters.categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="movie-create-field full-width">
+                  <label>Poster Image URL</label>
+                  <input
+                    type="url"
+                    placeholder="https://example.com/poster.jpg"
+                    value={newMovie.poster_url}
+                    onChange={(e) =>
+                      setNewMovie({
+                        ...newMovie,
+                        poster_url: e.target.value
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="movie-create-field full-width">
+                  <label>Full Movie Video URL</label>
+                  <input
+                    type="url"
+                    placeholder="https://example.com/movie.mp4"
+                    value={newMovie.video_url}
+                    onChange={(e) =>
+                      setNewMovie({
+                        ...newMovie,
+                        video_url: e.target.value
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="movie-create-field full-width">
+                  <label>Description</label>
+                  <textarea
+                    rows="4"
+                    placeholder="Enter movie description"
+                    value={newMovie.description}
+                    onChange={(e) =>
+                      setNewMovie({
+                        ...newMovie,
+                        description: e.target.value
+                      })
+                    }
+                  />
+                </div>
+
+              </div>
+
+              <label className="movie-publish-option">
+                <input
+                  type="checkbox"
+                  checked={newMovie.is_published}
+                  onChange={(e) =>
+                    setNewMovie({
+                      ...newMovie,
+                      is_published: e.target.checked
+                    })
+                  }
+                />
+                Publish movie immediately
+              </label>
+
+              {movieCreateMessage && (
+                <div className="storage-success">
+                  {movieCreateMessage}
+                </div>
+              )}
+
+              {movieCreateError && (
+                <div className="storage-error">
+                  {movieCreateError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="movie-create-btn"
+                disabled={movieCreating}
+              >
+                {movieCreating ? "Creating Movie..." : "Create Movie"}
+              </button>
+            </form>
           </div>
 
           {/* ========================================
@@ -532,39 +901,75 @@ const [syncError, setSyncError] = useState("");
           {uploadError && (
             <div className="storage-error">{uploadError}</div>
           )}
-
           <div className="storage-upload-grid">
 
-            <form
-              className="storage-upload-card"
-              onSubmit={(e) => handleUpload("movie", e)}
-            >
-              <Film size={25} />
-              <h3>Upload Movie Video</h3>
+  {/* UPLOAD MOVIE */}
+  <form
+    className="storage-upload-card"
+    onSubmit={(e) => handleUpload("movie", e)}
+  >
+    <Film size={25} />
+    <h3>Upload Movie Video</h3>
 
-              <label>Movie ID</label>
-              <input
-                type="number"
-                min="1"
-                value={movieId}
-                onChange={(e) => setMovieId(e.target.value)}
-                placeholder="Enter Movie ID"
-                required
-              />
+    <label>Movie ID</label>
+    <input
+      type="number"
+      min="1"
+      value={movieId}
+      onChange={(e) => setMovieId(e.target.value)}
+      placeholder="Enter Movie ID"
+      required
+    />
 
-              <label>Select Movie Video</label>
-              <input
-                type="file"
-                accept="video/mp4,video/webm,video/quicktime"
-                onChange={(e) => setMovieFile(e.target.files?.[0] || null)}
-                required
-              />
+    <label>Select Movie Video</label>
+    <input
+      type="file"
+      accept="video/mp4,video/webm,video/quicktime"
+      onChange={(e) => setMovieFile(e.target.files?.[0] || null)}
+      required
+    />
 
-              <button type="submit" disabled={!!busy}>
-                <Upload size={16} />
-                {busy === "movie" ? "Uploading..." : "Upload Movie"}
-              </button>
-            </form>
+    <button type="submit" disabled={!!busy}>
+      <Upload size={16} />
+      {busy === "movie" ? "Uploading..." : "Upload Movie"}
+    </button>
+  </form>
+
+  {/* DELETE MOVIE */}
+  <form
+    className="storage-upload-card"
+    onSubmit={handleDeleteMovie}
+  >
+    <Film size={25} />
+    <h3>Delete Movie</h3>
+
+    <label>Movie ID</label>
+    <input
+      type="number"
+      min="1"
+      value={deleteMovieId}
+      onChange={(e) => setDeleteMovieId(e.target.value)}
+      placeholder="Enter Movie ID"
+      required
+    />
+
+    {movieDeleteMessage && (
+      <div className="storage-success">{movieDeleteMessage}</div>
+    )}
+
+    {movieDeleteError && (
+      <div className="storage-error">{movieDeleteError}</div>
+    )}
+
+    <button
+      type="submit"
+      disabled={movieDeleting || !!busy}
+      style={{ background: "#dc2626" }}
+    >
+      {movieDeleting ? "Deleting..." : "Delete Movie"}
+    </button>
+  </form>
+
 
             <form
               className="storage-upload-card"

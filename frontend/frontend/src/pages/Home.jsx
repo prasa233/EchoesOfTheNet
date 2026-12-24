@@ -300,6 +300,40 @@ const [globalLanguage, setGlobalLanguage] = useState("");
   const getAuthToken = () =>
     localStorage.getItem("access_token") ||
     localStorage.getItem("token");
+
+const getYouTubeVideoId = (url) => {
+  if (!url) return null;
+
+  try {
+    const parsedUrl = new URL(url);
+    const host = parsedUrl.hostname.replace("www.", "");
+
+    if (host === "youtu.be") {
+      return parsedUrl.pathname.split("/").filter(Boolean)[0] || null;
+    }
+
+    if (
+      host === "youtube.com" ||
+      host === "m.youtube.com" ||
+      host === "youtube-nocookie.com"
+    ) {
+      if (parsedUrl.pathname === "/watch") {
+        return parsedUrl.searchParams.get("v");
+      }
+
+      const match = parsedUrl.pathname.match(
+        /^\/(embed|shorts|live)\/([^/?]+)/
+      );
+
+      return match ? match[2] : null;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+};
+
   // ==================================================
   // NOTIFICATION UNREAD COUNT
   // ==================================================
@@ -1429,6 +1463,7 @@ const [globalLanguage, setGlobalLanguage] = useState("");
     setRatingsData(null);
     setReviewsData([]);
   };
+  const youtubeVideoId = getYouTubeVideoId(playerMovie?.video_url);
 
   // ==================================================
   // RENDER
@@ -2131,69 +2166,97 @@ const [globalLanguage, setGlobalLanguage] = useState("");
         )}
       </main>
 
-      {/* MOVIE VIDEO PLAYER */}
+{/* MOVIE VIDEO PLAYER */}
 
-      {playerMovie && (
-        <div
-          className="movie-modal-backdrop"
-          onClick={closePlayer}
+{playerMovie && (
+  <div
+    className="movie-modal-backdrop"
+    onClick={closePlayer}
+  >
+    <div
+      className="movie-modal video-player-modal"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <button
+        className="modal-close"
+        onClick={closePlayer}
+        aria-label="Close video player"
+      >
+        <X size={22} />
+      </button>
+
+      <h2>{playerMovie.title}</h2>
+
+      {youtubeVideoId ? (
+        <iframe
+          key={youtubeVideoId}
+          src={`https://www.youtube-nocookie.com/embed/${youtubeVideoId}?autoplay=1&playsinline=1&rel=0`}
+          title={playerMovie.title || "Movie Player"}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+          style={{
+            width: "100%",
+            height: "65vh",
+            minHeight: "300px",
+            background: "#000",
+            border: "none",
+            borderRadius: "10px"
+          }}
+        />
+      ) : (
+        <video
+          ref={videoRef}
+          key={playerMovie.video_url}
+          src={
+            playerMovie.video_url?.startsWith("http")
+              ? playerMovie.video_url
+              : `${SERVER_URL}${playerMovie.video_url}`
+          }
+          controls
+          autoPlay
+          playsInline
+          style={{
+            width: "100%",
+            maxHeight: "65vh",
+            background: "#000",
+            borderRadius: "10px"
+          }}
+          onLoadedMetadata={handleVideoLoaded}
+          onTimeUpdate={handleVideoTimeUpdate}
+          onPause={handleVideoPause}
+          onError={() => {
+            setNotice(
+              "Unable to play this video. Please check the video URL or uploaded file."
+            );
+          }}
         >
-          <div
-            className="movie-modal video-player-modal"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <button
-              className="modal-close"
-              onClick={closePlayer}
-              aria-label="Close video player"
-            >
-              <X size={22} />
-            </button>
+          {movieSubtitles.map((subtitle, index) => (
+            <track
+              key={subtitle.id || index}
+              kind="subtitles"
+              src={subtitle.file_url || subtitle.subtitle_url}
+              srcLang={subtitle.language_code || "en"}
+              label={subtitle.language_name || "Subtitles"}
+              default={index === 0}
+            />
+          ))}
 
-            <h2>{playerMovie.title}</h2>
-            <video
-             ref={videoRef}
-             src={
-  playerMovie.video_url?.startsWith("http")
-    ? playerMovie.video_url
-    :  `${SERVER_URL}${playerMovie.video_url}`
-}
-             controls
-             autoPlay
-             playsInline
-              style={{
-                width: "100%",
-                maxHeight: "65vh",
-                background: "#000",
-                borderRadius: "10px"
-              }}
-              onLoadedMetadata={handleVideoLoaded}
-              onTimeUpdate={handleVideoTimeUpdate}
-              onPause={handleVideoPause}
-            >
-            {movieSubtitles.map((subtitle, index) => (
-  <track
-    key={subtitle.id || index}
-    kind="subtitles"
-    src={subtitle.file_url || subtitle.subtitle_url}
-    srcLang={subtitle.language_code || "en"}
-    label={subtitle.language_name || "Subtitles"}
-    default={index === 0}
-  />
-))}
-
-
-  Your browser does not support HTML video.
-</video>
-
-            <p>
-              Your playback position is saved automatically while
-              watching. Pause or close the player to save your latest
-              position.
-            </p>
-          </div>
-        </div>
+          Your browser does not support HTML video.
+        </video>
       )}
+
+      <p>
+        {youtubeVideoId
+          ? "Playing through YouTube. Playback progress tracking is not available for embedded YouTube videos."
+          : "Your playback position is saved automatically while watching. Pause or close the player to save your latest position."}
+      </p>
+    </div>
+  </div>
+)}
+
+     
+            
+       
 
       {/* PHASE 6 - EPISODE VIDEO PLAYER */}
 

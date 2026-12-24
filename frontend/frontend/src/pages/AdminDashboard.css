@@ -347,3 +347,126 @@
     flex: 1;
   }
 }
+/* ========================================
+   PHASE 14 - MOVIE CREATION FORM
+======================================== */
+
+.movie-create-card {
+  background: #12121e;
+  border: 1px solid #303044;
+  border-radius: 14px;
+  padding: 24px;
+  margin-bottom: 30px;
+}
+
+.movie-create-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.movie-create-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.movie-create-field.full-width {
+  grid-column: 1 / -1;
+}
+
+.movie-create-field label {
+  color: #ddd;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.movie-create-field input,
+.movie-create-field select,
+.movie-create-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  color: #fff;
+  background: #090912;
+  border: 1px solid #38384e;
+  border-radius: 8px;
+  outline: none;
+  font: inherit;
+}
+
+.movie-create-field input:focus,
+.movie-create-field select:focus,
+.movie-create-field textarea:focus {
+  border-color: #ff3158;
+}
+
+.movie-create-field input::placeholder,
+.movie-create-field textarea::placeholder {
+  color: #777;
+}
+
+.movie-create-field select option {
+  background: #12121e;
+  color: #fff;
+}
+
+.movie-create-field textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+
+.movie-publish-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  color: #ddd;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.movie-publish-option input {
+  accent-color: #ff3158;
+  width: 17px;
+  height: 17px;
+}
+
+.movie-create-btn {
+  margin-top: 22px;
+  padding: 12px 24px;
+  background: #ff3158;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.movie-create-btn:hover:not(:disabled) {
+  background: #e52249;
+}
+
+.movie-create-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 650px) {
+  .movie-create-card {
+    padding: 16px;
+  }
+
+  .movie-create-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .movie-create-field.full-width {
+    grid-column: auto;
+  }
+
+  .movie-create-btn {
+    width: 100%;
+  }
+}

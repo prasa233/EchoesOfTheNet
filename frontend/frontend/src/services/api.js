@@ -84,6 +84,33 @@ export const getMovieFilters = async () => {
   const response = await api.get("/movie-filters/");
   return response.data;
 };
+// ==============================
+// PHASE 14 - CREATE FULL-LENGTH MOVIE
+// ==============================
+
+export const createMovie = async (movieData, token) => {
+  const response = await api.post(
+    "/movies/",
+    movieData,
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+// ==============================
+// PHASE 14 - DELETE MOVIE (ADMIN)
+// ==============================
+
+export const deleteMovie = async (movieId, token) => {
+  const response = await api.delete(
+    `/movies/${movieId}`,
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
 
 // ==============================
 // FILTER MOVIES
