@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from app.database import get_db
 from app.models import Video, ReelLike, ReelComment, ReelShare
 from app.models import User
-from app.schemas import ReelCreate, ReelCommentCreate
-from app.auth.routes import get_current_user
+from app.schemas import ReelCreate, ReelUpdate, ReelCommentCreate
+from app.auth.routes import get_current_user, get_current_admin
 from app.storage.video_storage import save_video_upload, BACKEND_DIR
 
 MAX_REEL_VIDEO_SIZE = 500 * 1024 * 1024
@@ -25,6 +25,24 @@ def get_reel_or_404(video_id: int, db: Session):
         raise HTTPException(status_code=404, detail="Reel not found")
 
     return reel
+from urllib.parse import urlparse
+
+
+def validate_reel_url(url: str):
+    url = url.strip()
+
+    parsed = urlparse(url)
+
+    if not (
+        (parsed.scheme in ("http", "https") and parsed.netloc)
+        or url.startswith("/uploads/reels/")
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Enter a valid HTTP/HTTPS video URL or uploaded reel path"
+        )
+
+    return url
 
 
 # GET ALL REELS
@@ -77,7 +95,7 @@ def create_reel(
         user_id=current_user.id,
         title=data.title,
         description=data.description,
-        video_url=data.video_url,
+        video_url=validate_reel_url(data.video_url),
         thumbnail_url=data.thumbnail_url,
         language_id=data.language_id,
         video_type="reel",
@@ -179,7 +197,93 @@ def toggle_reel_like(
     db.commit()
 
     return {"message": "Reel liked", "liked": True}
+# UPDATE OWN REEL (ADMIN CAN UPDATE ANY REEL)
+@router.put("/{video_id}")
+def update_reel(
+    video_id: int,
+    data: ReelUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    reel = get_reel_or_404(video_id, db)
 
+    if reel.user_id != current_user.id and current_user.role != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail="You can only update your own reels"
+        )
+
+    update_data = data.dict(exclude_unset=True)
+
+    if not update_data:
+        raise HTTPException(
+            status_code=400,
+            detail="No update information provided"
+        )
+
+    if "title" in update_data and update_data["title"] is not None:
+        update_data["title"] = update_data["title"].strip()
+
+        if not update_data["title"]:
+            raise HTTPException(
+                status_code=400,
+                detail="Title cannot be empty"
+            )
+
+    if "video_url" in update_data and update_data["video_url"] is not None:
+        update_data["video_url"] = validate_reel_url(
+            update_data["video_url"]
+        )
+
+    for field, value in update_data.items():
+        setattr(reel, field, value)
+
+    db.commit()
+    db.refresh(reel)
+
+    return {
+        "message": "Reel updated successfully",
+        "reel_id": reel.id,
+        "title": reel.title,
+        "video_url": reel.video_url
+    }
+
+
+# DELETE OWN REEL (ADMIN CAN DELETE ANY REEL)
+@router.delete("/{video_id}")
+def delete_reel(
+    video_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    reel = get_reel_or_404(video_id, db)
+
+    if reel.user_id != current_user.id and current_user.role != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail="You can only delete your own reels"
+        )
+
+    # Delete related records first
+    db.query(ReelLike).filter(
+        ReelLike.video_id == video_id
+    ).delete(synchronize_session=False)
+
+    db.query(ReelComment).filter(
+        ReelComment.video_id == video_id
+    ).delete(synchronize_session=False)
+
+    db.query(ReelShare).filter(
+        ReelShare.video_id == video_id
+    ).delete(synchronize_session=False)
+
+    db.delete(reel)
+    db.commit()
+
+    return {
+        "message": "Reel deleted successfully",
+        "reel_id": video_id
+    }
 
 # GET REEL COMMENTS
 @router.get("/{video_id}/comments")

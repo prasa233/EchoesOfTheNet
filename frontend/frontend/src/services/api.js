@@ -440,6 +440,26 @@ export const createReel = async (reelData, token) => {
   );
   return response.data;
 };
+// Update an existing reel
+export const updateReel = async (reelId, reelData, token) => {
+  const response = await api.put(
+    `/reels/${reelId}`,
+    reelData,
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+// Delete an existing reel
+export const deleteReel = async (reelId, token) => {
+  const response = await api.delete(
+    `/reels/${reelId}`,
+    authConfig(token)
+  );
+
+  return response.data;
+};
 
 // Like / Unlike a reel
 export const toggleReelLike = async (reelId, token) => {
