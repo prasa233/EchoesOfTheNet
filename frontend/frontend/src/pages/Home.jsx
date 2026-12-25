@@ -375,6 +375,8 @@ const getYouTubeVideoId = (url) => {
 
     return () => window.clearInterval(interval);
   }, []);
+   
+  
   // ==================================================
   // LOAD MOVIES, SERIES AND FILTERS
   // ==================================================
@@ -386,43 +388,67 @@ const getYouTubeVideoId = (url) => {
       setLoading(true);
       setApiError("");
 
-      const results = await Promise.allSettled([
-        getMovies(),
-        getWebSeries(),
-        getMovieFilters()
-      ]);
+      try {
+        const results = await Promise.allSettled([
+          getMovies(),
+          getWebSeries(),
+          getMovieFilters()
+        ]);
 
-      if (!active) return;
+        if (!active) return;
 
-      if (results[0].status === "fulfilled") {
-        setMovies(getArrayResponse(results[0].value).map(formatMovie));
-      } else {
-        console.error("Movies API error:", results[0].reason);
-        setApiError("Unable to load movies from the server.");
+        // Movies
+        if (results[0].status === "fulfilled") {
+          const movieData = getArrayResponse(results[0].value)
+            .map(formatMovie);
+
+          setMovies(movieData);
+        } else {
+          console.error("Movies API error:", results[0].reason);
+          setMovies([]);
+          setApiError("Unable to load movies from the server.");
+        }
+
+        // Web Series
+        if (results[1].status === "fulfilled") {
+          setSeries(
+            getArrayResponse(results[1].value).map((item) => ({
+              ...item,
+              year: item.release_year || item.year,
+              genre: item.genre || "Web Series",
+              contentType: "ORIGINAL SERIES"
+            }))
+          );
+        } else {
+          console.error("Series API error:", results[1].reason);
+          setSeries([]);
+        }
+
+        // Categories and Languages
+        if (results[2].status === "fulfilled") {
+          const data = results[2].value || {};
+
+          setCategories(
+            Array.isArray(data.categories) ? data.categories : []
+          );
+
+          setLanguages(
+            Array.isArray(data.languages) ? data.languages : []
+          );
+        } else {
+          console.error("Filter options error:", results[2].reason);
+        }
+
+      } catch (error) {
+        console.error("Content loading error:", error);
+        if (active) {
+          setApiError("Unable to load content.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
       }
-
-      if (results[1].status === "fulfilled") {
-        setSeries(
-          getArrayResponse(results[1].value).map((item) => ({
-            ...item,
-            year: item.release_year || item.year,
-            genre: item.genre || "Web Series",
-            contentType: "ORIGINAL SERIES"
-          }))
-        );
-      } else {
-        console.error("Series API error:", results[1].reason);
-      }
-
-      if (results[2].status === "fulfilled") {
-        const data = results[2].value || {};
-        setCategories(Array.isArray(data.categories) ? data.categories : []);
-        setLanguages(Array.isArray(data.languages) ? data.languages : []);
-      } else {
-        console.error("Filter options error:", results[2].reason);
-      }
-
-      setLoading(false);
     };
 
     fetchContent();
@@ -431,6 +457,12 @@ const getYouTubeVideoId = (url) => {
       active = false;
     };
   }, []);
+    
+     
+      
+
+  
+      
 
   // ==================================================
   // TRENDING AND POPULAR TELUGU MOVIES - PHASE 5
