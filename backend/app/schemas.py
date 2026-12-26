@@ -115,3 +115,6 @@ class ShortVideoCreate(BaseModel):
     video_url: str = Field(min_length=1)
     thumbnail_url: str | None = None
     language_id: int | None = Field(default=None, gt=0)
+class YouTubeShortVideoImport(BaseModel):
+    video_url: str = Field(min_length=1)
+    language_id: int | None = Field(default=None, gt=0)

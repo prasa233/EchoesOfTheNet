@@ -1,11 +1,15 @@
 
 import { useEffect, useRef, useState } from "react";
+
 import {
   getShortVideos,
   createShortVideo,
   uploadShortVideo,
-  countShortVideoView
+  countShortVideoView,
+  importYouTubeShortVideo,
+  deleteShortVideo,
 } from "../services/api";
+
 import {
   Upload,
   Link as LinkIcon,
@@ -13,12 +17,12 @@ import {
   Volume2,
   VolumeX,
   Eye,
-  Play,
-  Clapperboard
+  Clapperboard,
+  Trash2,
 } from "lucide-react";
+
 import "./ShortVideos.css";
 import { SERVER_URL } from "../config";
-
 
 const LANGUAGES = [
   { id: 1, name: "Telugu" },
@@ -34,52 +38,92 @@ const LANGUAGES = [
   { id: 11, name: "Korean" },
   { id: 12, name: "Japanese" },
   { id: 13, name: "Arabic" },
-  { id: 14, name: "Chinese" }
+  { id: 14, name: "Chinese" },
 ];
 
+// Detect video source
 function getVideoSource(url = "") {
-  const value = url.trim();
+  const value = String(url || "").trim();
 
-  if (/youtube\.com|youtu\.be/i.test(value)) {
-    let videoId = "";
-
-    try {
-      const parsed = new URL(value);
-      videoId =
-        parsed.searchParams.get("v") ||
-        parsed.pathname.match(/(?:shorts|embed)\/([^/?]+)/)?.[1] ||
-        parsed.pathname.split("/").filter(Boolean).pop();
-    } catch {
-      return { type: "link", url: value };
-    }
-
-    if (videoId) {
-      return {
-        type: "youtube",
-        url: `https://www.youtube.com/embed/${videoId}`
-      };
-    }
+  if (!value) {
+    return { type: "link", url: "" };
   }
 
-  if (/instagram\.com/i.test(value)) {
-    const match = value.match(/instagram\.com\/(reel|reels|p)\/([^/?]+)/i);
+  try {
+    const parsed = new URL(value);
+    const host = parsed.hostname.toLowerCase();
 
-    if (match) {
-      return {
-        type: "instagram",
-        url: `https://www.instagram.com/${match[1]}/${match[2]}/embed`
-      };
+    // YouTube
+    const isYouTube = [
+      "youtube.com",
+      "www.youtube.com",
+      "m.youtube.com",
+      "music.youtube.com",
+      "youtu.be",
+      "www.youtu.be",
+    ].includes(host);
+
+    if (isYouTube) {
+      let videoId = "";
+
+      if (host.includes("youtu.be")) {
+        videoId =
+          parsed.pathname.split("/").filter(Boolean)[0] || "";
+      } else {
+        videoId =
+          parsed.searchParams.get("v") ||
+          parsed.pathname.match(
+            /^\/(?:shorts|embed)\/([^/?]+)/
+          )?.[1] ||
+          "";
+      }
+
+      if (/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+        return {
+          type: "youtube",
+          url: `https://www.youtube.com/embed/${videoId}`,
+        };
+      }
     }
+
+    // Instagram
+    if (
+      [
+        "instagram.com",
+        "www.instagram.com",
+        "m.instagram.com",
+      ].includes(host)
+    ) {
+      const match = parsed.pathname.match(
+        /^\/(reel|reels|p)\/([^/?]+)/
+      );
+
+      if (match) {
+        return {
+          type: "instagram",
+          url: `https://www.instagram.com/${match[1]}/${match[2]}/embed/`,
+        };
+      }
+    }
+  } catch {
+    // Continue checking direct video URLs.
   }
 
-  if (/^https?:\/\//i.test(value) &&
-      /\.(mp4|webm|mov)(\?.*)?$/i.test(value)) {
+  // Direct video URL
+  if (
+    /^https?:\/\//i.test(value) &&
+    /\.(mp4|webm|mov)(\?.*)?$/i.test(value)
+  ) {
     return { type: "video", url: value };
   }
 
+  // Local uploaded video
   if (value.startsWith("/uploads/")) {
-  return { type: "video", url: `${SERVER_URL}${value}` };
-}
+    return {
+      type: "video",
+      url: `${SERVER_URL}${value}`,
+    };
+  }
 
   if (/^https?:\/\//i.test(value)) {
     return { type: "link", url: value };
@@ -88,7 +132,7 @@ function getVideoSource(url = "") {
   return { type: "link", url: "" };
 }
 
-function ShortVideos({ user, token, globalLanguage = "" }) {
+function ShortVideos({ token, globalLanguage = "" }) {
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -97,25 +141,34 @@ function ShortVideos({ user, token, globalLanguage = "" }) {
   const [muted, setMuted] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [deletingId, setDeletingId] = useState(null);
+
   const viewedRef = useRef(new Set());
 
+  // Form states
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [languageId, setLanguageId] = useState("1");
   const [file, setFile] = useState(null);
   const [videoUrl, setVideoUrl] = useState("");
 
+  // Load videos
   const loadVideos = async () => {
     setLoading(true);
     setError("");
 
     try {
       const data = await getShortVideos();
-      setVideos(Array.isArray(data) ? data : data?.videos || data?.items || []);
+
+      setVideos(
+        Array.isArray(data)
+          ? data
+          : data?.videos || data?.items || []
+      );
     } catch (err) {
       setError(
         err.response?.data?.detail ||
-        "Unable to load short videos. Please try again."
+          "Unable to load short videos. Please try again."
       );
     } finally {
       setLoading(false);
@@ -126,13 +179,16 @@ function ShortVideos({ user, token, globalLanguage = "" }) {
     loadVideos();
   }, []);
 
+  // Language filtering
   const effectiveLanguage = globalLanguage || selectedLanguage;
 
-const filteredVideos = videos.filter((video) =>
-  effectiveLanguage === "all" ||
-  Number(video.language_id) === Number(effectiveLanguage)
-);
+  const filteredVideos = videos.filter(
+    (video) =>
+      effectiveLanguage === "all" ||
+      Number(video.language_id) === Number(effectiveLanguage)
+  );
 
+  // Reset form
   const resetForm = () => {
     setTitle("");
     setDescription("");
@@ -141,11 +197,16 @@ const filteredVideos = videos.filter((video) =>
     setVideoUrl("");
 
     const input = document.getElementById("short-video-file");
-    if (input) input.value = "";
+
+    if (input) {
+      input.value = "";
+    }
   };
 
+  // Upload video from device
   const handleUpload = async (event) => {
     event.preventDefault();
+
     setMessage("");
     setError("");
 
@@ -165,6 +226,7 @@ const filteredVideos = videos.filter((video) =>
     }
 
     const formData = new FormData();
+
     formData.append("title", title.trim());
     formData.append("description", description);
     formData.append("language_id", languageId);
@@ -174,21 +236,25 @@ const filteredVideos = videos.filter((video) =>
 
     try {
       await uploadShortVideo(formData, token);
+
       setMessage("Video uploaded successfully!");
+
       resetForm();
       await loadVideos();
     } catch (err) {
       setError(
         err.response?.data?.detail ||
-        "Video upload failed. Please try again."
+          "Video upload failed. Please try again."
       );
     } finally {
       setBusy(false);
     }
   };
 
+  // Add YouTube, Instagram or direct video URL
   const handleUrlSubmit = async (event) => {
     event.preventDefault();
+
     setMessage("");
     setError("");
 
@@ -197,46 +263,71 @@ const filteredVideos = videos.filter((video) =>
       return;
     }
 
-    if (!title.trim() || !videoUrl.trim()) {
-      setError("Please enter both title and video URL.");
+    if (!videoUrl.trim()) {
+      setError("Please enter a video URL.");
       return;
     }
 
     const source = getVideoSource(videoUrl);
 
     if (!["youtube", "instagram", "video"].includes(source.type)) {
-      setError("Please enter a valid YouTube, Instagram or direct video URL.");
+      setError(
+        "Please enter a valid YouTube, Instagram or direct video URL."
+      );
+      return;
+    }
+
+    if (source.type !== "youtube" && !title.trim()) {
+      setError("Please enter a video title.");
       return;
     }
 
     setBusy(true);
 
     try {
-      await createShortVideo(
-        {
-          title: title.trim(),
-          description,
-          video_url: videoUrl.trim(),
-          language_id: Number(languageId)
-        },
-        token
-      );
+      if (source.type === "youtube") {
+        await importYouTubeShortVideo(
+          {
+            video_url: videoUrl.trim(),
+            language_id: Number(languageId),
+          },
+          token
+        );
 
-      setMessage("Video link added successfully!");
+        setMessage(
+          "YouTube video imported successfully! Title and thumbnail added automatically."
+        );
+      } else {
+        await createShortVideo(
+          {
+            title: title.trim(),
+            description,
+            video_url: videoUrl.trim(),
+            language_id: Number(languageId),
+          },
+          token
+        );
+
+        setMessage("Video link added successfully!");
+      }
+
       resetForm();
       await loadVideos();
     } catch (err) {
       setError(
         err.response?.data?.detail ||
-        "Unable to add video link. Please try again."
+          "Unable to add video. Please try again."
       );
     } finally {
       setBusy(false);
     }
   };
 
+  // Count video views
   const handleView = async (videoId) => {
-    if (viewedRef.current.has(videoId)) return;
+    if (viewedRef.current.has(videoId)) {
+      return;
+    }
 
     viewedRef.current.add(videoId);
 
@@ -255,31 +346,77 @@ const filteredVideos = videos.filter((video) =>
     }
   };
 
+  // Delete short video
+  const handleDeleteVideo = async (video) => {
+    if (!token) {
+      setError("Please login to delete a video.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${video.title || "this video"}"?`
+    );
+
+    if (!confirmed) return;
+
+    setDeletingId(video.id);
+    setError("");
+    setMessage("");
+
+    try {
+      await deleteShortVideo(video.id, token);
+
+      setVideos((previous) =>
+        previous.filter((item) => item.id !== video.id)
+      );
+
+      setMessage("Short video deleted successfully!");
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+          "Unable to delete this video."
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  // Render video player
   const renderPlayer = (video) => {
     const source = getVideoSource(video.video_url);
 
+    // YouTube player
     if (source.type === "youtube") {
       return (
         <iframe
           src={`${source.url}?playsinline=1&rel=0`}
-          title={video.title}
+          title={video.title || "YouTube Short"}
+          width="100%"
+          height="100%"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
+          loading="lazy"
+          referrerPolicy="strict-origin-when-cross-origin"
         />
       );
     }
 
+    // Instagram player
     if (source.type === "instagram") {
       return (
         <iframe
           src={source.url}
-          title={video.title}
+          title={video.title || "Instagram Reel"}
+          width="100%"
+          height="100%"
           allowFullScreen
           loading="lazy"
+          referrerPolicy="strict-origin-when-cross-origin"
         />
       );
     }
 
+    // Direct or uploaded video player
     if (source.type === "video") {
       return (
         <video
@@ -293,12 +430,18 @@ const filteredVideos = videos.filter((video) =>
       );
     }
 
+    // Unsupported video link
     return (
       <div className="short-video-external">
         <LinkIcon size={38} />
         <p>This video cannot be embedded.</p>
+
         {source.url && (
-          <a href={source.url} target="_blank" rel="noreferrer">
+          <a
+            href={source.url}
+            target="_blank"
+            rel="noreferrer"
+          >
             Open video
           </a>
         )}
@@ -306,16 +449,21 @@ const filteredVideos = videos.filter((video) =>
     );
   };
 
+  // Main page
   return (
     <div className="short-videos-page">
+      {/* Header */}
       <div className="short-videos-header">
         <div>
-          <h1><Clapperboard size={28} /> Short Videos</h1>
+          <h1>
+            <Clapperboard size={28} /> Short Videos
+          </h1>
           <p>Watch and share short videos from every language.</p>
         </div>
 
         <button
           className="short-refresh-btn"
+          type="button"
           onClick={loadVideos}
           disabled={loading}
         >
@@ -323,9 +471,11 @@ const filteredVideos = videos.filter((video) =>
         </button>
       </div>
 
+      {/* Upload Panel */}
       <section className="short-upload-panel">
         <h2>Add a Short Video</h2>
 
+        {/* Mode Tabs */}
         <div className="short-mode-tabs">
           <button
             className={mode === "upload" ? "active" : ""}
@@ -344,14 +494,28 @@ const filteredVideos = videos.filter((video) =>
           </button>
         </div>
 
-        <form onSubmit={mode === "upload" ? handleUpload : handleUrlSubmit}>
+        {/* Form */}
+        <form
+          onSubmit={
+            mode === "upload" ? handleUpload : handleUrlSubmit
+          }
+        >
           <input
             type="text"
-            placeholder="Video title"
+            placeholder={
+              mode === "link" &&
+              getVideoSource(videoUrl).type === "youtube"
+                ? "Video title (fetched automatically for YouTube)"
+                : "Video title"
+            }
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={255}
-            required
+            required={
+              mode === "upload" ||
+              (mode === "link" &&
+                getVideoSource(videoUrl).type !== "youtube")
+            }
           />
 
           <textarea
@@ -366,7 +530,10 @@ const filteredVideos = videos.filter((video) =>
             onChange={(e) => setLanguageId(e.target.value)}
           >
             {LANGUAGES.map((language) => (
-              <option key={language.id} value={language.id}>
+              <option
+                key={language.id}
+                value={String(language.id)}
+              >
                 {language.name}
               </option>
             ))}
@@ -374,14 +541,18 @@ const filteredVideos = videos.filter((video) =>
 
           {mode === "upload" ? (
             <input
+              key="device-upload"
               id="short-video-file"
               type="file"
               accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
+              onChange={(e) =>
+                setFile(e.target.files?.[0] || null)
+              }
               required
             />
           ) : (
             <input
+              key="video-url"
               type="url"
               placeholder="Paste YouTube Shorts or Instagram Reel URL"
               value={videoUrl}
@@ -391,21 +562,34 @@ const filteredVideos = videos.filter((video) =>
           )}
 
           <button type="submit" disabled={busy}>
-            {busy ? "Please wait..." : mode === "upload" ? "Upload Video" : "Add Video Link"}
+            {busy
+              ? "Please wait..."
+              : mode === "upload"
+                ? "Upload Video"
+                : "Add Video Link"}
           </button>
         </form>
 
-        {message && <p className="short-success">{message}</p>}
-        {error && <p className="short-error">{error}</p>}
+        {message && (
+          <p className="short-success">{message}</p>
+        )}
+
+        {error && (
+          <p className="short-error">{error}</p>
+        )}
       </section>
 
+      {/* Language Filter */}
       <section className="short-language-section">
         <h3>Filter by Language</h3>
 
         <div className="short-language-list">
           <button
-            className={selectedLanguage === "all" ? "active" : ""}
+            className={
+              selectedLanguage === "all" ? "active" : ""
+            }
             onClick={() => setSelectedLanguage("all")}
+            type="button"
           >
             All Languages
           </button>
@@ -414,9 +598,14 @@ const filteredVideos = videos.filter((video) =>
             <button
               key={language.id}
               className={
-                Number(selectedLanguage) === language.id ? "active" : ""
+                Number(selectedLanguage) === language.id
+                  ? "active"
+                  : ""
               }
-              onClick={() => setSelectedLanguage(String(language.id))}
+              onClick={() =>
+                setSelectedLanguage(String(language.id))
+              }
+              type="button"
             >
               {language.name}
             </button>
@@ -424,30 +613,48 @@ const filteredVideos = videos.filter((video) =>
         </div>
       </section>
 
+      {/* Video Feed */}
       <section className="short-feed">
         {loading ? (
-          <div className="short-state">Loading short videos...</div>
+          <div className="short-state">
+            Loading short videos...
+          </div>
         ) : error && videos.length === 0 ? (
-          <div className="short-state short-error">{error}</div>
+          <div className="short-state short-error">
+            {error}
+          </div>
         ) : filteredVideos.length === 0 ? (
-          <div className="short-state">No short videos found for this language.</div>
+          <div className="short-state">
+            No short videos found for this language.
+          </div>
         ) : (
           filteredVideos.map((video) => (
-            <article className="short-video-card" key={video.id}>
+            <article
+              className="short-video-card"
+              key={video.id}
+            >
               <div className="short-video-player">
                 {renderPlayer(video)}
               </div>
 
               <div className="short-video-details">
-                <h3>{video.title}</h3>
-                <p>{video.description}</p>
+                <h3>{video.title || "Untitled Video"}</h3>
+
+                <p>{video.description || ""}</p>
 
                 <div className="short-video-meta">
-                  <span>@{video.username || "Creator"}</span>
-                  <span><Eye size={15} /> {video.views || 0} views</span>
+                  <span>
+                    @{video.username || "Creator"}
+                  </span>
+
+                  <span>
+                    <Eye size={15} /> {video.views || 0} views
+                  </span>
+
                   <span>
                     {LANGUAGES.find(
-                      (language) => language.id === Number(video.language_id)
+                      (language) =>
+                        language.id === Number(video.language_id)
                     )?.name || "Other"}
                   </span>
                 </div>
@@ -455,11 +662,32 @@ const filteredVideos = videos.filter((video) =>
 
               <button
                 className="short-mute-btn"
-                onClick={() => setMuted((previous) => !previous)}
-                title={muted ? "Unmute videos" : "Mute videos"}
+                type="button"
+                onClick={() =>
+                  setMuted((previous) => !previous)
+                }
+                title={
+                  muted ? "Unmute videos" : "Mute videos"
+                }
               >
                 {muted ? <VolumeX /> : <Volume2 />}
               </button>
+
+              {/* Delete Button */}
+              {token && (
+                <button
+                  className="short-delete-btn"
+                  type="button"
+                  onClick={() => handleDeleteVideo(video)}
+                  disabled={deletingId === video.id}
+                  title="Delete short video"
+                >
+                  <Trash2 size={18} />
+                  {deletingId === video.id
+                    ? "Deleting..."
+                    : "Delete"}
+                </button>
+              )}
             </article>
           ))
         )}

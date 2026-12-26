@@ -1,0 +1,485 @@
+from fastapi import (
+    APIRouter,
+    Depends,
+    UploadFile,
+    File,
+    Form,
+    HTTPException
+)
+from sqlalchemy.orm import Session
+from pathlib import Path
+from uuid import uuid4
+from pydantic import BaseModel
+from urllib.parse import urlparse
+
+from app.database import get_db
+from app.models import Music, Language
+from app.auth.routes import get_current_user
+import os
+import time
+import httpx
+from dotenv import load_dotenv
+
+router = APIRouter(
+    prefix="/api/music",
+    tags=["Music"]
+)
+
+
+BASE_DIR = Path(__file__).resolve().parents[2]
+MUSIC_DIR = BASE_DIR / "uploads" / "music"
+MUSIC_DIR.mkdir(parents=True, exist_ok=True)
+
+
+ALLOWED_EXTENSIONS = {".mp3", ".wav", ".aac", ".m4a", ".ogg"}
+MAX_FILE_SIZE = 25 * 1024 * 1024
+
+ALLOWED_MUSIC_TYPES = {"song", "background"}
+
+ALLOWED_CATEGORIES = {
+    "movie",
+    "folk",
+    "devotional",
+    "background",
+    "independent",
+    "other"
+}
+class MusicURLCreate(BaseModel):
+    title: str
+    artist: str = ""
+    description: str = ""
+    audio_url: str
+    language_id: int
+    music_type: str = "song"
+    category: str = "other"
+
+# ========================================
+# UPLOAD MUSIC
+# ========================================
+
+@router.post("/upload")
+def upload_music(
+    title: str = Form(...),
+    artist: str = Form(""),
+    description: str = Form(""),
+    language_id: int = Form(...),
+    music_type: str = Form("song"),
+    category: str = Form("other"),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
+):
+    title = title.strip()
+    music_type = music_type.strip().lower()
+    category = category.strip().lower()
+
+    if not title:
+        raise HTTPException(
+            status_code=400,
+            detail="Music title cannot be empty"
+        )
+
+    extension = Path(file.filename or "").suffix.lower()
+
+    if extension not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported audio format"
+        )
+
+    if music_type not in ALLOWED_MUSIC_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail="music_type must be song or background"
+        )
+
+    if category not in ALLOWED_CATEGORIES:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid music category"
+        )
+
+    # Keep music type and category consistent.
+    if category == "background":
+        music_type = "background"
+    elif music_type == "background" and category == "other":
+        category = "background"
+
+    language_exists = db.query(Language).filter_by(
+        id=language_id
+    ).first()
+
+    if not language_exists:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid language_id"
+        )
+
+    filename = f"{uuid4().hex}{extension}"
+    file_path = MUSIC_DIR / filename
+
+    try:
+        size = 0
+
+        with file_path.open("wb") as buffer:
+            while True:
+                chunk = file.file.read(1024 * 1024)
+
+                if not chunk:
+                    break
+
+                size += len(chunk)
+
+                if size > MAX_FILE_SIZE:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="Audio file exceeds 25 MB"
+                    )
+
+                buffer.write(chunk)
+
+        music = Music(
+            user_id=current_user.id,
+            title=title,
+            artist=artist.strip(),
+            description=description.strip(),
+            audio_url=f"/uploads/music/{filename}",
+            language_id=language_id,
+            music_type=music_type,
+            category=category
+        )
+
+        db.add(music)
+        db.commit()
+        db.refresh(music)
+
+        return {
+            "message": "Music uploaded successfully",
+            "music_id": music.id,
+            "title": music.title,
+            "artist": music.artist,
+            "audio_url": music.audio_url,
+            "language_id": music.language_id,
+            "music_type": music.music_type,
+            "category": music.category
+        }
+
+    except Exception:
+        db.rollback()
+
+        if file_path.exists():
+            file_path.unlink()
+
+        raise
+
+    finally:
+        file.file.close()
+
+
+# ========================================
+# GET MUSIC LIBRARY
+# ========================================
+
+@router.get("/")
+def get_music(
+    language_id: int | None = None,
+    music_type: str | None = None,
+    category: str | None = None,
+    db: Session = Depends(get_db)
+):
+    query = db.query(Music).filter(
+        Music.is_published == True
+    )
+
+    if language_id is not None:
+        query = query.filter(
+            Music.language_id == language_id
+        )
+
+    if music_type is not None:
+        music_type = music_type.strip().lower()
+
+        if music_type not in ALLOWED_MUSIC_TYPES:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid music_type"
+            )
+
+        query = query.filter(
+            Music.music_type == music_type
+        )
+
+    if category is not None:
+        category = category.strip().lower()
+
+        if category not in ALLOWED_CATEGORIES:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid music category"
+            )
+
+        query = query.filter(
+            Music.category == category
+        )
+
+    records = query.order_by(
+        Music.created_at.desc()
+    ).all()
+
+    return [
+        {
+            "id": item.id,
+            "title": item.title,
+            "artist": item.artist,
+            "description": item.description,
+            "audio_url": item.audio_url,
+            "language_id": item.language_id,
+            "music_type": item.music_type,
+            "category": item.category,
+            "duration_seconds": item.duration_seconds
+        }
+        for item in records
+    ]
+# ========================================
+# ADD MUSIC USING DIRECT AUDIO URL
+# ========================================
+
+@router.post("/add-url")
+def add_music_url(
+    data: MusicURLCreate,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
+):
+    title = data.title.strip()
+    audio_url = data.audio_url.strip()
+    music_type = data.music_type.strip().lower()
+    category = data.category.strip().lower()
+
+    if not title:
+        raise HTTPException(
+            status_code=400,
+            detail="Music title cannot be empty"
+        )
+
+    parsed_url = urlparse(audio_url)
+
+    if (
+        parsed_url.scheme not in {"http", "https"}
+        or not parsed_url.netloc
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Please provide a valid HTTP or HTTPS audio URL"
+        )
+
+    if music_type not in ALLOWED_MUSIC_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail="music_type must be song or background"
+        )
+
+    if category not in ALLOWED_CATEGORIES:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid music category"
+        )
+
+    if category == "background":
+        music_type = "background"
+    elif music_type == "background" and category == "other":
+        category = "background"
+
+    language_exists = db.query(Language).filter_by(
+        id=data.language_id
+    ).first()
+
+    if not language_exists:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid language_id"
+        )
+
+    music = Music(
+        user_id=current_user.id,
+        title=title,
+        artist=data.artist.strip(),
+        description=data.description.strip(),
+        audio_url=audio_url,
+        language_id=data.language_id,
+        music_type=music_type,
+        category=category
+    )
+
+    try:
+        db.add(music)
+        db.commit()
+        db.refresh(music)
+
+        return {
+            "message": "Music URL added successfully",
+            "music_id": music.id,
+            "title": music.title,
+            "artist": music.artist,
+            "audio_url": music.audio_url,
+            "language_id": music.language_id,
+            "music_type": music.music_type,
+            "category": music.category
+        }
+
+    except Exception:
+        db.rollback()
+        raise
+    load_dotenv()
+
+_spotify_token = None
+_spotify_token_expires_at = 0
+
+
+def get_spotify_access_token():
+    global _spotify_token, _spotify_token_expires_at
+
+    if _spotify_token and time.time() < _spotify_token_expires_at:
+        return _spotify_token
+
+    client_id = os.getenv("SPOTIFY_CLIENT_ID")
+    client_secret = os.getenv("SPOTIFY_CLIENT_SECRET")
+
+    if not client_id or not client_secret:
+        raise HTTPException(
+            status_code=503,
+            detail="Spotify credentials are not configured"
+        )
+
+    try:
+        response = httpx.post(
+            "https://accounts.spotify.com/api/token",
+            auth=(client_id, client_secret),
+            data={"grant_type": "client_credentials"},
+            timeout=15
+        )
+
+        if response.status_code != 200:
+            raise HTTPException(
+                status_code=502,
+                detail="Spotify authentication failed. Check your credentials and developer access."
+            )
+
+        data = response.json()
+        _spotify_token = data["access_token"]
+        _spotify_token_expires_at = (
+            time.time() + data.get("expires_in", 3600) - 60
+        )
+
+        return _spotify_token
+    except httpx.RequestError as exc:
+        print("SPOTIFY CONNECTION ERROR:", repr(exc))
+    raise HTTPException(
+        status_code=502,
+        detail=f"Spotify connection error: {type(exc).__name__}"
+    )
+
+
+@router.get("/catalog/search")
+def search_spotify_catalog(
+    q: str,
+    limit: int = 10
+):
+    q = q.strip()
+
+    if len(q) < 2:
+        raise HTTPException(
+            status_code=400,
+            detail="Search query must contain at least 2 characters"
+        )
+
+    if len(q) > 100:
+        raise HTTPException(
+            status_code=400,
+            detail="Search query cannot exceed 100 characters"
+        )
+
+    if not 1 <= limit <= 20:
+        raise HTTPException(
+            status_code=400,
+            detail="Limit must be between 1 and 20"
+        )
+
+    token = get_spotify_access_token()
+
+    try:
+        response = httpx.get(
+            "https://api.spotify.com/v1/search",
+            headers={
+                "Authorization": f"Bearer {token}"
+            },
+            params={
+                "q": q,
+                "type": "track",
+                "limit": limit
+            },
+            timeout=20
+        )
+
+        if response.status_code == 401:
+            raise HTTPException(
+                status_code=502,
+                detail="Spotify access token was rejected. Please retry."
+            )
+
+        if response.status_code == 403:
+            raise HTTPException(
+                status_code=503,
+                detail="Spotify has denied this app access to catalogue search."
+            )
+
+        if response.status_code == 429:
+            raise HTTPException(
+                status_code=429,
+                detail="Spotify rate limit reached. Please try again later."
+            )
+
+        response.raise_for_status()
+
+        spotify_data = response.json()
+        tracks = spotify_data.get("tracks", {}).get("items", [])
+
+        results = []
+
+        for track in tracks:
+            album = track.get("album") or {}
+            images = album.get("images") or []
+
+            results.append({
+                "provider": "spotify",
+                "external_id": track.get("id"),
+                "title": track.get("name"),
+                "artist": ", ".join(
+                    artist.get("name", "")
+                    for artist in track.get("artists", [])
+                ),
+                "album": album.get("name"),
+                "artwork_url": images[0]["url"] if images else None,
+                "external_url": (
+                    track.get("external_urls", {}).get("spotify")
+                )
+            })
+
+        return {
+            "provider": "spotify",
+            "query": q,
+            "total": len(results),
+            "results": results
+        }
+
+    except httpx.HTTPStatusError:
+        raise HTTPException(
+            status_code=502,
+            detail="Spotify catalogue search request failed"
+        )
+    except httpx.RequestError as exc:
+        print("SPOTIFY CONNECTION ERROR:", repr(exc))
+    raise HTTPException(
+        status_code=502,
+        detail=f"Spotify connection error: {type(exc).__name__}"
+    )
+       

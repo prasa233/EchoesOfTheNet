@@ -361,3 +361,30 @@
     max-height: 750px;
   }
 }
+
+  .short-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  margin: 10px;
+  border: 1px solid #ff3158;
+  border-radius: 8px;
+  background: transparent;
+  color: #ff3158;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.short-delete-btn:hover {
+  background: #ff3158;
+  color: #ffffff;
+}
+
+.short-delete-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

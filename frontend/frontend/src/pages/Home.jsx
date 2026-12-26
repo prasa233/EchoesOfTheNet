@@ -1527,7 +1527,7 @@ const getYouTubeVideoId = (url) => {
   ) : activePage === "Photos" ? (
     <Photos />
   ) : activePage === "Music" ? (
-    <Music />
+    <Music token={getAuthToken()} />
   ) : activePage === "Slideshow" ? (
     <Slideshow />
   ) : activePage === "Short Videos" ? (

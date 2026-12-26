@@ -599,6 +599,16 @@ export const createShortVideo = async (videoData, token) => {
   );
   return response.data;
 };
+// Automatically import YouTube video with title and thumbnail
+export const importYouTubeShortVideo = async (videoData, token) => {
+  const response = await api.post(
+    "/short-videos/import-youtube",
+    videoData,
+    authConfig(token)
+  );
+
+  return response.data;
+};
 
 // Count short video views
 export const countShortVideoView = async (videoId) => {
@@ -627,6 +637,17 @@ export const uploadShortVideo = async (formData, token) => {
   return response.data;
 };
 
+// Delete a short video
+export const deleteShortVideo = async (videoId, token) => {
+  const response = await api.delete(
+    `/short-videos/${videoId}`,
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+
 // ========================================
 // PHASE 8 - PHOTOS API
 // ========================================
@@ -651,17 +672,68 @@ export const getPhotoAlbums = async (token) => {
   return response.data;
 };
 
+
 // ========================================
 // PHASE 8 - MUSIC API
 // ========================================
 
-export const getMusic = async (languageId = "", musicType = "") => {
+export const getMusic = async (
+  languageId = "",
+  musicType = "",
+  category = ""
+) => {
   const response = await api.get("/music/", {
     params: {
       language_id: languageId || undefined,
-      music_type: musicType || undefined
-    }
+      music_type: musicType || undefined,
+      category: category || undefined,
+    },
   });
+
+  return response.data;
+};
+
+// Upload music file
+export const uploadMusic = async (formData, token) => {
+  const response = await api.post(
+    "/music/upload",
+    formData,
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+// Add music using direct audio URL
+export const addMusicByUrl = async (musicData, token) => {
+  const response = await api.post(
+    "/music/add-url",
+    musicData,
+    {
+      ...authConfig(token),
+      headers: {
+        ...authConfig(token).headers,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
+
+export const searchJamendoCatalog = async (
+  query,
+  limit = 10,
+  languageCode = ""
+) => {
+  const response = await api.get("/music/catalog/search", {
+    params: {
+      q: query,
+      limit,
+      ...(languageCode ? { language_code: languageCode } : {}),
+    },
+  });
+
   return response.data;
 };
 

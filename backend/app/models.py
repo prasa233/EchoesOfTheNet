@@ -300,6 +300,12 @@ class Music(Base):
         default="song",
         nullable=False
     )
+    category = Column(
+    String(30),
+    nullable=False,
+    default="other",
+    server_default="other"
+)
 
     duration_seconds = Column(Integer, default=0)
 
@@ -477,4 +483,37 @@ class ContentSyncSettings(Base):
             "id = 1",
             name="ck_content_sync_singleton"
         ),
+    )
+
+# ========================================
+# PHASE 8 - SPOTIFY MUSIC CATALOGUE
+# ========================================
+
+class MusicCatalog(Base):
+    __tablename__ = "music_catalog"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    provider = Column(
+        String(30),
+        nullable=False,
+        default="spotify"
+    )
+
+    external_id = Column(
+        String(150),
+        nullable=False,
+        unique=True,
+        index=True
+    )
+
+    title = Column(String(255), nullable=False)
+    artist = Column(String(500))
+    album = Column(String(255))
+    artwork_url = Column(Text)
+    external_url = Column(Text, nullable=False)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
     )

@@ -14,8 +14,11 @@ from app.models import (
     MovieReview,
     Watchlist,
     Notification,
-    Subtitle
+    Subtitle,
+    Music,
+    MusicCatalog
 )
+
 Base.metadata.create_all(bind=engine)
 
 print("All database tables created successfully!")

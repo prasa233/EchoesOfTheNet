@@ -1,18 +1,87 @@
 
-import React, { useEffect, useState } from "react";
-import { Music2, RefreshCw, Play } from "lucide-react";
-import { getMusic, getMovieFilters } from "../services/api";
-import "./Music.css";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Music2,
+  RefreshCw,
+  Search,
+  Upload,
+  Link as LinkIcon,
+  Play,
+  Headphones,
+} from "lucide-react";
+
+import {
+  getMusic,
+  getMovieFilters,
+  uploadMusic,
+  addMusicByUrl,
+   searchJamendoCatalog,
+} from "../services/api";
 
 import { SERVER_URL } from "../config";
+import "./Music.css";
 
-export default function Music() {
+const CATEGORIES = [
+  { value: "", label: "All Categories" },
+  { value: "movie", label: "Movie Songs" },
+  { value: "folk", label: "Folk Songs" },
+  { value: "devotional", label: "Devotional Songs" },
+  { value: "background", label: "Background Music" },
+  { value: "independent", label: "Independent Songs" },
+  { value: "other", label: "Other" },
+];
+const JAMENDO_LANGUAGES = [
+  { value: "", label: "All Languages" },
+  { value: "te", label: "Telugu" },
+  { value: "en", label: "English" },
+  { value: "hi", label: "Hindi" },
+  { value: "ta", label: "Tamil" },
+  { value: "ml", label: "Malayalam" },
+  { value: "kn", label: "Kannada" },
+  { value: "bn", label: "Bengali" },
+  { value: "mr", label: "Marathi" },
+  { value: "es", label: "Spanish" },
+  { value: "fr", label: "French" },
+  { value: "ko", label: "Korean" },
+  { value: "ja", label: "Japanese" },
+  { value: "ar", label: "Arabic" },
+  { value: "zh", label: "Chinese" },
+];
+
+export default function Music({ token }) {
   const [music, setMusic] = useState([]);
   const [languages, setLanguages] = useState([]);
+
   const [selectedLanguage, setSelectedLanguage] = useState("");
   const [musicType, setMusicType] = useState("");
+  const [category, setCategory] = useState("");
+  const [search, setSearch] = useState("");
+
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const [method, setMethod] = useState("url");
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogLanguage, setCatalogLanguage] = useState("");
+const [catalogResults, setCatalogResults] = useState([]);
+const [catalogLoading, setCatalogLoading] = useState(false);
+const [catalogError, setCatalogError] = useState("");
+const [selectedCatalogTrack, setSelectedCatalogTrack] = useState("");
+
+  const [form, setForm] = useState({
+    title: "",
+    artist: "",
+    description: "",
+    language_id: "1",
+    music_type: "song",
+    category: "folk",
+    audio_url: "",
+    automatices:" ",
+  });
+
+  const [audioFile, setAudioFile] = useState(null);
 
   useEffect(() => {
     loadLanguages();
@@ -20,7 +89,7 @@ export default function Music() {
 
   useEffect(() => {
     loadMusic();
-  }, [selectedLanguage, musicType]);
+  }, [selectedLanguage, musicType, category]);
 
   const loadLanguages = async () => {
     try {
@@ -36,44 +105,546 @@ export default function Music() {
     setError("");
 
     try {
-      const data = await getMusic(selectedLanguage, musicType);
+      const data = await getMusic(
+        selectedLanguage,
+        musicType,
+        category
+      );
+
       setMusic(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error("Music loading error:", err);
-      setError(err.response?.data?.detail || "Unable to load music.");
+      setError(
+        err.response?.data?.detail || "Unable to load music."
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const getAudioUrl = (url) =>
-    url?.startsWith("http") ? url : `${SERVER_URL}${url || ""}`;
+  const getAudioUrl = (url) => {
+    if (!url) return "";
+    if (/^https?:\/\//i.test(url)) return url;
+    if (url.startsWith("/")) return `${SERVER_URL}${url}`;
+    return `${SERVER_URL}/${url}`;
+  };
+
+  const filteredMusic = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
+    if (!term) return music;
+
+    return music.filter((track) =>
+      `${track.title || ""} ${track.artist || ""} ${
+        track.description || ""
+      }`
+        .toLowerCase()
+        .includes(term)
+    );
+  }, [music, search]);
+
+  const updateForm = (event) => {
+    const { name, value } = event.target;
+
+    setForm((previous) => ({
+      ...previous,
+      [name]: value,
+      ...(name === "category" && value === "background"
+        ? { music_type: "background" }
+        : {}),
+    }));
+  };
+  const searchOnlineMusic = async (event) => {
+  event.preventDefault();
+
+  const query = catalogQuery.trim();
+
+  if (query.length < 2) {
+    setCatalogError("Enter at least 2 characters to search.");
+    return;
+  }
+
+  setCatalogLoading(true);
+  setCatalogError("");
+  setCatalogResults([]);
+
+  try {
+    const data = await searchJamendoCatalog(
+  query,
+  10,
+  catalogLanguage
+);
+    setCatalogResults(data?.results || []);
+
+    if (!data?.results?.length) {
+      setCatalogError("No tracks found. Try another search.");
+    }
+  } catch (err) {
+    setCatalogError(
+      err.response?.data?.detail || "Unable to search Jamendo."
+    );
+  } finally {
+    setCatalogLoading(false);
+  }
+};
+
+const selectCatalogTrack = (track) => {
+  setForm((previous) => ({
+    ...previous,
+    title: track.title || "",
+    artist: track.artist || "",
+    audio_url: track.audio_url || "",
+    description: [
+      track.album ? `Album: ${track.album}` : "",
+      track.license_url ? `Licence: ${track.license_url}` : "",
+      track.external_url ? `Source: ${track.external_url}` : "",
+    ]
+      .filter(Boolean)
+      .join(" | "),
+  }));
+
+  setMethod("url");
+  setSelectedCatalogTrack(track.external_id);
+
+  document
+    .querySelector(".music-upload-panel")
+    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    setError("");
+    setSuccess("");
+
+    if (!token) {
+      setError("Please log in before adding music.");
+      return;
+    }
+
+    if (!form.title.trim()) {
+      setError("Please enter a music title.");
+      return;
+    }
+
+    if (method === "file" && !audioFile) {
+      setError("Please select an audio file.");
+      return;
+    }
+
+    if (method === "url" && !form.audio_url.trim()) {
+      setError("Please enter a direct audio URL.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      let result;
+
+      if (method === "file") {
+        const formData = new FormData();
+
+        formData.append("title", form.title);
+        formData.append("artist", form.artist);
+        formData.append("description", form.description);
+        formData.append("language_id", form.language_id);
+        formData.append("music_type", form.music_type);
+        formData.append("category", form.category);
+        formData.append("file", audioFile);
+
+        result = await uploadMusic(formData, token);
+      } else {
+        result = await addMusicByUrl(
+          {
+            title: form.title.trim(),
+            artist: form.artist.trim(),
+            description: form.description.trim(),
+            audio_url: form.audio_url.trim(),
+            language_id: Number(form.language_id),
+            music_type: form.music_type,
+            category: form.category,
+          },
+          token
+        );
+      }
+
+      setSuccess(
+        result?.message || "Music added successfully!"
+      );
+
+      setForm({
+        title: "",
+        artist: "",
+        description: "",
+        language_id: "1",
+        music_type: "song",
+        category: "folk",
+        audio_url: "",
+      });
+
+      setAudioFile(null);
+
+      await loadMusic();
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+          "Unable to add music. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <section className="music-page content-section">
       <div className="music-heading">
         <div>
-          <span className="section-label">YOUR AUDIO COLLECTION</span>
-          <h2><Music2 size={25} /> Music Library</h2>
-          <p>Listen to songs and background music.</p>
+          <span className="section-label">
+            YOUR AUDIO COLLECTION
+          </span>
+
+          <h2>
+            <Music2 size={25} />
+            Music Library
+          </h2>
+
+          <p>
+            Discover songs, folk music and background tracks.
+          </p>
         </div>
 
-        <button onClick={loadMusic} disabled={loading}>
-          <RefreshCw size={16} /> Refresh
+        <button
+          className="music-refresh"
+          onClick={loadMusic}
+          disabled={loading}
+        >
+          <RefreshCw size={16} />
+          Refresh
         </button>
+      </div>
+      {/* JAMENDO ONLINE CATALOGUE */}
+<div className="music-catalog-panel">
+  <div className="music-panel-heading">
+    <div>
+      <span className="section-label">ONLINE DISCOVERY</span>
+      <h3>Jamendo Music Catalogue</h3>
+      <p>Search independent music and preview available tracks.</p>
+    </div>
+    <Headphones size={26} />
+  </div>
+<form className="catalog-search-form" onSubmit={searchOnlineMusic}>
+  <input
+    type="search"
+    value={catalogQuery}
+    onChange={(event) => setCatalogQuery(event.target.value)}
+    placeholder="Search song title or artist..."
+  />
+
+  <select
+    value={catalogLanguage}
+    onChange={(event) => setCatalogLanguage(event.target.value)}
+  >
+    {JAMENDO_LANGUAGES.map((language) => (
+      <option key={language.value} value={language.value}>
+        {language.label}
+      </option>
+    ))}
+  </select>
+
+  <button type="submit" disabled={catalogLoading}>
+    <Search size={17} />
+    {catalogLoading ? "Searching..." : "Search"}
+  </button>
+
+</form>
+
+{catalogError && (
+  <p className="music-error">{catalogError}</p>
+)}
+
+{catalogResults.length > 0 && (
+  <div className="catalog-results">
+    {catalogResults.map((track) => (
+      <article className="catalog-track" key={track.external_id}>
+        {track.artwork_url ? (
+          <img
+            src={track.artwork_url}
+            alt={track.title}
+            className="catalog-artwork"
+          />
+        ) : (
+          <div className="catalog-artwork catalog-artwork-empty">
+            <Music2 size={28} />
+          </div>
+        )}
+
+        <div className="catalog-track-info">
+          <h4>{track.title}</h4>
+          <p>{track.artist || "Unknown Artist"}</p>
+
+          <small>
+            Language: {track.language_name || "Unknown"}
+          </small>
+
+          {track.album && <small>Album: {track.album}</small>}
+
+          {track.duration_seconds > 0 && (
+            <small>
+              Duration: {Math.floor(track.duration_seconds / 60)}:
+              {String(track.duration_seconds % 60).padStart(2, "0")}
+            </small>
+          )}
+
+          {track.audio_url && (
+            <audio controls preload="none" src={track.audio_url} />
+          )}
+
+          {track.license_url && (
+            <a href={track.license_url} target="_blank" rel="noreferrer">
+              View music licence
+            </a>
+          )}
+
+          {track.external_url && (
+            <a href={track.external_url} target="_blank" rel="noreferrer">
+              View on Jamendo
+            </a>
+          )}
+
+          <button
+            type="button"
+            className="catalog-select-button"
+            disabled={!track.audio_url}
+            onClick={() => selectCatalogTrack(track)}
+          >
+            {selectedCatalogTrack === track.external_id
+              ? "Selected"
+              : "Select This Track"}
+          </button>
+        </div>
+      </article>
+    ))}
+  </div>
+)}
+
+<p className="catalog-attribution">
+  Music catalogue powered by{" "}
+  <a href="https://www.jamendo.com/" target="_blank" rel="noreferrer">
+    Jamendo
+  </a>.
+  Please follow each track's licence and attribution requirements.
+</p>
+</div>
+
+
+
+
+
+
+  
+
+      {/* ADD MUSIC */}
+      <form className="music-upload-panel" onSubmit={handleSubmit}>
+        <div className="music-panel-heading">
+          <div>
+            <span className="section-label">CONTRIBUTE</span>
+            <h3>Add Music</h3>
+          </div>
+
+          <Headphones size={25} />
+        </div>
+
+        <div className="music-method-tabs">
+          <button
+            type="button"
+            className={method === "url" ? "active" : ""}
+            onClick={() => setMethod("url")}
+          >
+            <LinkIcon size={16} />
+            Music URL
+          </button>
+
+          <button
+            type="button"
+            className={method === "file" ? "active" : ""}
+            onClick={() => setMethod("file")}
+          >
+            <Upload size={16} />
+            Upload File
+          </button>
+        </div>
+
+        <div className="music-form-grid">
+          <label>
+            Music Title
+            <input
+              name="title"
+              value={form.title}
+              onChange={updateForm}
+              placeholder="Enter song title"
+              required
+            />
+          </label>
+
+          <label>
+            Artist
+            <input
+              name="artist"
+              value={form.artist}
+              onChange={updateForm}
+              placeholder="Artist name"
+            />
+          </label>
+
+          <label>
+            Language
+            <select
+              name="language_id"
+              value={form.language_id}
+              onChange={updateForm}
+              required
+            >
+              {languages.map((language) => (
+                <option key={language.id} value={language.id}>
+                  {language.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Category
+            <select
+              name="category"
+              value={form.category}
+              onChange={updateForm}
+            >
+              {CATEGORIES.filter((item) => item.value).map(
+                (item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                )
+              )}
+            </select>
+          </label>
+
+          <label>
+            Music Type
+            <select
+              name="music_type"
+              value={form.music_type}
+              onChange={updateForm}
+            >
+              <option value="song">Song</option>
+              <option value="background">Background Music</option>
+            </select>
+          </label>
+
+          <label>
+            Description
+            <input
+              name="description"
+              value={form.description}
+              onChange={updateForm}
+              placeholder="Short description"
+            />
+          </label>
+
+          {method === "url" ? (
+            <label className="music-full-width">
+              Direct Audio URL
+              <input
+                type="url"
+                name="audio_url"
+                value={form.audio_url}
+                onChange={updateForm}
+                placeholder="https://example.com/song.mp3"
+                required
+              />
+            </label>
+          ) : (
+            <label className="music-full-width music-file-input">
+              Select Audio File
+              <input
+                type="file"
+                accept=".mp3,.wav,.aac,.m4a,.ogg,audio/*"
+                onChange={(event) =>
+                  setAudioFile(event.target.files?.[0] || null)
+                }
+                required
+              />
+              <small>
+                {audioFile
+                  ? audioFile.name
+                  : "MP3, WAV, AAC, M4A or OGG. Maximum 25 MB."}
+              </small>
+            </label>
+          )}
+        </div>
+
+        {error && <p className="music-error">{error}</p>}
+        {success && <p className="music-success">{success}</p>}
+
+        <button
+          type="submit"
+          className="music-submit"
+          disabled={submitting}
+        >
+          {submitting ? "Adding Music..." : "Add to Music Library"}
+        </button>
+      </form>
+
+      {/* FILTERS */}
+      <div className="music-library-heading">
+        <div>
+          <span className="section-label">EXPLORE</span>
+          <h3>All Music</h3>
+        </div>
+        <span className="music-count">
+          {filteredMusic.length} Tracks
+        </span>
       </div>
 
       <div className="music-filters">
         <label>
+          Search Music
+          <div className="music-search">
+            <Search size={17} />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search title or artist..."
+            />
+          </div>
+        </label>
+
+        <label>
           Language
           <select
             value={selectedLanguage}
-            onChange={(event) => setSelectedLanguage(event.target.value)}
+            onChange={(event) =>
+              setSelectedLanguage(event.target.value)
+            }
           >
             <option value="">All Languages</option>
             {languages.map((language) => (
-              <option key={language.id} value={String(language.id)}>
+              <option key={language.id} value={language.id}>
                 {language.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Category
+          <select
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+          >
+            {CATEGORIES.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
               </option>
             ))}
           </select>
@@ -92,19 +663,20 @@ export default function Music() {
         </label>
       </div>
 
+      {/* MUSIC RESULTS */}
       {loading ? (
         <p className="music-message">Loading music...</p>
-      ) : error ? (
+      ) : error && music.length === 0 ? (
         <p className="music-error">{error}</p>
-      ) : music.length === 0 ? (
+      ) : filteredMusic.length === 0 ? (
         <div className="music-empty">
           <Music2 size={48} />
           <h3>No Music Available</h3>
-          <p>Music matching your filters will appear here.</p>
+          <p>Try changing your search or filters.</p>
         </div>
       ) : (
         <div className="music-list">
-          {music.map((track) => (
+          {filteredMusic.map((track) => (
             <article className="music-card" key={track.id}>
               <div className="music-track-icon">
                 <Play size={22} />
@@ -112,15 +684,20 @@ export default function Music() {
 
               <div className="music-track-info">
                 <h3>{track.title}</h3>
+
                 <p>
                   {track.artist || "Unknown Artist"} ·{" "}
-                  {track.music_type || "Music"}.{" "}
+                  {track.category || track.music_type}
                 </p>
+                <small>
+  Language: {track.language_name || "Unknown"}
+</small>
 
-                <audio controls preload="none">
-                  <source
-                    src={getAudioUrl(track.audio_url)}
-                  />
+                <audio
+                  controls
+                  preload="none"
+                  src={getAudioUrl(track.audio_url)}
+                >
                   Your browser does not support audio playback.
                 </audio>
               </div>
