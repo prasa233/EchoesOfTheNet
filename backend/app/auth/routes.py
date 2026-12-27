@@ -1,12 +1,22 @@
 
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from sqlalchemy.orm import Session
 from jose import jwt, JWTError
+from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
-from app.schemas import UserRegister, UserLogin, UserResponse
+
+from app.schemas import (
+    UserRegister,
+    UserLogin,
+    UserResponse,
+    ForgotPasswordRequest,
+    ResetPasswordRequest
+)
+
 from app.auth.security import (
     hash_password,
     verify_password,
@@ -15,43 +25,56 @@ from app.auth.security import (
     ALGORITHM
 )
 
+
 router = APIRouter(
     prefix="/api/auth",
     tags=["Authentication"]
 )
 
-security = HTTPBearer()
+security = HTTPBearer(auto_error=False)
 
 
-# 1. REGISTER
+# ==========================================
+# REGISTER
+# ==========================================
+
 @router.post("/register", response_model=UserResponse)
 def register(
     data: UserRegister,
     db: Session = Depends(get_db)
 ):
     email = str(data.email).lower().strip()
-    username = data.username.strip()
 
-    if db.query(User).filter(User.email == email).first():
-        raise HTTPException(409, "Email already exists")
+    existing_user = db.query(User).filter(
+        (User.email == email) |
+        (User.username == data.username)
+    ).first()
 
-    if db.query(User).filter(User.username == username).first():
-        raise HTTPException(409, "Username already exists")
+    if existing_user:
+        raise HTTPException(
+            status_code=400,
+            detail="Username or email already exists."
+        )
 
-    user = User(
-        username=username,
+    new_user = User(
+        username=data.username,
         email=email,
-        password_hash=hash_password(data.password)
+        password_hash=hash_password(data.password),
+        role="user",
+        is_active=True
     )
 
-    db.add(user)
+    db.add(new_user)
     db.commit()
-    db.refresh(user)
+    db.refresh(new_user)
 
-    return user
+    return new_user
 
 
-# 2. LOGIN - JSON
+# ==========================================
+# LOGIN
+# ==========================================
+
 @router.post("/login")
 def login(
     data: UserLogin,
@@ -67,72 +90,198 @@ def login(
         data.password,
         user.password_hash
     ):
-        raise HTTPException(401, "Invalid email or password")
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password."
+        )
 
     if not user.is_active:
-        raise HTTPException(403, "Account inactive")
+        raise HTTPException(
+            status_code=403,
+            detail="Your account is inactive."
+        )
 
-    token = create_access_token(user.id)
+    access_token = create_access_token(user.id)
 
     return {
-        "access_token": token,
+        "access_token": access_token,
         "token_type": "bearer",
-        "message": "Login successful"
+        "user": UserResponse.model_validate(user).model_dump()
     }
 
 
-# 3. CURRENT USER
+# ==========================================
+# CURRENT USER
+# ==========================================
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: Session = Depends(get_db)
 ):
-    token = credentials.credentials
+    if not credentials:
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required."
+        )
 
     try:
         payload = jwt.decode(
-            token,
+            credentials.credentials,
             SECRET_KEY,
             algorithms=[ALGORITHM]
         )
 
-        user_id = int(payload["sub"])
+        user_id = int(payload.get("sub"))
 
-    except (JWTError, KeyError, TypeError, ValueError):
-        raise HTTPException(401, "Invalid or expired token")
+    except (JWTError, TypeError, ValueError, KeyError):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token."
+        )
 
     user = db.query(User).filter(
         User.id == user_id
     ).first()
 
     if not user or not user.is_active:
-        raise HTTPException(401, "User not found or inactive")
-
-    return user
-
-# ADMIN ONLY ACCESS
-def get_current_admin(
-    user: User = Depends(get_current_user)
-):
-    if user.role != "admin":
         raise HTTPException(
-            status_code=403,
-            detail="Admin access required"
+            status_code=401,
+            detail="User not found or inactive."
         )
 
     return user
-# 4. PROFILE
-@router.get("/me", response_model=UserResponse)
-def profile(
-    user: User = Depends(get_current_user)
+
+
+# ==========================================
+# CURRENT ADMIN
+# ==========================================
+
+def get_current_admin(
+    current_user: User = Depends(get_current_user)
 ):
-    return user
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail="Admin access required."
+        )
+
+    return current_user
 
 
-# 5. LOGOUT
+# ==========================================
+# USER PROFILE
+# ==========================================
+
+@router.get("/me", response_model=UserResponse)
+def get_profile(
+    current_user: User = Depends(get_current_user)
+):
+    return current_user
+
+
+# ==========================================
+# LOGOUT
+# ==========================================
+
 @router.post("/logout")
 def logout(
-    user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user)
 ):
     return {
-        "message": "Logout successful. Remove token on client."
+        "message": "Logged out successfully."
+    }
+
+
+# ==========================================
+# FORGOT PASSWORD
+# ==========================================
+
+@router.post("/forgot-password")
+def forgot_password(
+    data: ForgotPasswordRequest,
+    db: Session = Depends(get_db)
+):
+    email = str(data.email).lower().strip()
+
+    user = db.query(User).filter(
+        User.email == email
+    ).first()
+
+    message = (
+        "If the email exists, password reset instructions will be sent."
+    )
+
+    if not user or not user.is_active:
+        return {"message": message}
+
+    # Generate a short-lived password reset JWT.
+    reset_token = jwt.encode(
+        {
+            "sub": str(user.id),
+            "purpose": "password_reset",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=15)
+        },
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )
+
+    # DEVELOPMENT ONLY:
+    # Replace this with sending a password-reset email
+    # before deploying to production.
+
+    return {
+        "message": message,
+        "reset_token": reset_token
+    }
+
+
+# ==========================================
+# RESET PASSWORD
+# ==========================================
+
+@router.post("/reset-password")
+def reset_password(
+    data: ResetPasswordRequest,
+    db: Session = Depends(get_db)
+):
+    try:
+        payload = jwt.decode(
+            data.token,
+            SECRET_KEY,
+            algorithms=[ALGORITHM]
+        )
+
+        if payload.get("purpose") != "password_reset":
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid password reset token."
+            )
+
+        user_id = int(payload.get("sub"))
+
+    except HTTPException:
+        raise
+
+    except (JWTError, TypeError, ValueError, KeyError):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid or expired password reset token."
+        )
+
+    user = db.query(User).filter(
+        User.id == user_id
+    ).first()
+
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid password reset request."
+        )
+
+    user.password_hash = hash_password(data.new_password)
+
+    db.commit()
+
+    return {
+        "message": "Password reset successfully. Please login with your new password."
     }

@@ -1,107 +1,389 @@
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #080b16;
-  color: white;
-}
+/* ECHOES OF THE NET - NEON CINEMATIC THEME */
 
 .auth-page {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
+  width: 100%;
   display: flex;
-  align-items: center;
   justify-content: center;
-  padding: 20px;
+  align-items: center;
+  padding: 30px 16px;
+  overflow: hidden;
+
   background:
-    radial-gradient(circle at top, #54204e, transparent 55%),
-    #080b16;
+    radial-gradient(ellipse at 10% 50%, rgba(255, 23, 79, 0.25), transparent 40%),
+    radial-gradient(ellipse at 90% 50%, rgba(139, 53, 255, 0.25), transparent 40%),
+    linear-gradient(135deg, #050510, #10091f 55%, #050510);
 }
+
+/* Neon atmosphere */
+
+.auth-page::before,
+.auth-page::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  filter: blur(120px);
+  pointer-events: none;
+}
+
+.auth-page::before {
+  top: -180px;
+  left: -130px;
+  background: rgba(255, 23, 79, 0.35);
+}
+
+.auth-page::after {
+  bottom: -180px;
+  right: -130px;
+  background: rgba(139, 53, 255, 0.3);
+}
+
+/* Premium glass login card */
 
 .auth-card {
+  position: relative;
+  z-index: 2;
   width: 100%;
-  max-width: 430px;
-  padding: 40px;
-  background: #151a2b;
-  border: 1px solid #343950;
-  border-radius: 18px;
-  text-align: center;
+  max-width: 440px;
+  padding: 42px 36px;
+
+  background: rgba(12, 12, 30, 0.88);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+
+  border: 1px solid rgba(255, 61, 154, 0.3);
+  border-radius: 22px;
+
+  box-shadow:
+    0 25px 80px rgba(0, 0, 0, 0.65),
+    0 0 35px rgba(255, 23, 79, 0.12),
+    0 0 65px rgba(139, 53, 255, 0.1);
 }
 
+/* Brand */
+
 .auth-card h1 {
-  font-size: 26px;
-  color: #ff477e;
+  color: #FF174F;
+  text-shadow: 0 0 18px rgba(255, 23, 79, 0.35);
 }
 
 .auth-card h1 span {
-  color: white;
+  color: #FFFFFF;
 }
 
-.auth-card p {
-  color: #b9bfd0;
+/* Inputs */
+
+.auth-card form > input,
+.password-field input {
+  background: rgba(5, 5, 20, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.15);
 }
+
+.auth-card input:focus {
+  border-color: #FF3D9A;
+  box-shadow: 0 0 15px rgba(255, 61, 154, 0.2);
+}
+
+/* Main buttons */
+
+.submit-btn,
+.tabs button.active {
+  background: linear-gradient(110deg, #FF174F, #D71970, #8B35FF);
+}
+
+.submit-btn:hover {
+  box-shadow: 0 0 25px rgba(255, 23, 79, 0.4);
+}
+
+/* Mobile */
+
+@media (max-width: 600px) {
+  .auth-card {
+    padding: 32px 23px;
+  }
+}
+
+/* =========================================
+   ECHOES OF THE NET - PREMIUM LOGIN DESIGN
+========================================= */
+
+.auth-page {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 35px 16px;
+  overflow: hidden;
+
+  background:
+    radial-gradient(ellipse at 5% 15%, rgba(255, 25, 85, 0.25), transparent 35%),
+    radial-gradient(ellipse at 95% 85%, rgba(125, 50, 255, 0.25), transparent 38%),
+    linear-gradient(135deg, #050510, #100b20, #080812);
+}
+
+/* Background glow */
+
+.auth-page::before,
+.auth-page::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  filter: blur(110px);
+  pointer-events: none;
+}
+
+.auth-page::before {
+  top: -180px;
+  left: -130px;
+  background: rgba(255, 30, 90, 0.32);
+}
+
+.auth-page::after {
+  right: -150px;
+  bottom: -180px;
+  background: rgba(115, 50, 255, 0.3);
+}
+
+/* Login card */
+
+.auth-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 460px;
+  padding: 42px 36px;
+
+  background: rgba(15, 14, 34, 0.88);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 24px;
+
+  box-shadow:
+    0 25px 80px rgba(0, 0, 0, 0.65),
+    0 0 35px rgba(255, 30, 90, 0.12);
+
+  text-align: center;
+  animation: authAppear 0.6s ease;
+}
+
+/* Logo */
+
+.auth-card h1 {
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  color: #ff3158;
+  text-shadow: 0 0 20px rgba(255, 49, 88, 0.3);
+}
+
+.auth-card h1 span {
+  color: #ffffff;
+}
+
+.auth-card > p {
+  color: #c1bfd4;
+  font-size: 14px;
+  letter-spacing: 1.5px;
+  margin-bottom: 28px;
+}
+
+/* Login / Register tabs */
 
 .tabs {
   display: flex;
-  gap: 10px;
-  margin: 25px 0;
-}
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px;
+  margin-bottom: 26px;
 
-button {
-  cursor: pointer;
+  background: rgba(5, 5, 20, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 13px;
 }
 
 .tabs button {
   flex: 1;
-  padding: 12px;
-  background: #292f45;
-  color: white;
+  min-width: 0;
+  min-height: 46px;
   border: none;
-  border-radius: 7px;
+  border-radius: 9px;
+  background: transparent;
+  color: #aaa9c0;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s ease;
 }
 
-form {
+.tabs button:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.tabs button.active {
+  color: #ffffff;
+  background: linear-gradient(110deg, #ff174f, #d91b76, #8038e9);
+  box-shadow: 0 4px 18px rgba(255, 23, 79, 0.25);
+}
+
+/* Form spacing */
+
+.auth-card form {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 17px;
+  width: 100%;
 }
 
-input {
+.auth-card form > input,
+.password-field input {
   width: 100%;
-  padding: 14px;
-  background: #0d1221;
-  border: 1px solid #414961;
-  border-radius: 7px;
-  color: white;
+  height: 52px;
+  padding: 0 16px;
+  color: #ffffff;
+  background: rgba(5, 5, 20, 0.85);
+  border: 1px solid #39364f;
+  border-radius: 11px;
+  font-size: 14px;
   outline: none;
+  transition: 0.3s ease;
 }
+
+.auth-card input::placeholder {
+  color: #9290a8;
+}
+
+.auth-card input:focus {
+  border-color: #ff3d8b;
+  box-shadow: 0 0 0 3px rgba(255, 49, 120, 0.13);
+}
+
+/* Password and Show button */
 
 .password-field {
-  display: flex;
-  gap: 5px;
+  position: relative;
+  width: 100%;
+}
+
+.password-field input {
+  padding-right: 75px;
 }
 
 .password-field button {
-  background: #343950;
-  color: white;
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  padding: 6px;
+  background: transparent;
   border: none;
-  border-radius: 7px;
-  padding: 10px;
+  color: #ff5b98;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.submit-btn,
-.auth-card > button {
-  padding: 14px;
-  background: #e50945;
-  color: white;
-  border: none;
-  border-radius: 7px;
-  font-weight: bold;
+.password-field button:hover {
+  color: #ffffff;
 }
 
-.auth-card > button {
-  margin: 8px;
+/* Forgot password */
+
+.auth-card form > .text-btn {
+  align-self: flex-end;
+  margin-top: -9px;
+}
+
+.text-btn {
+  color: #ff5b98;
+  background: transparent;
+  border: none;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.3s ease;
+}
+
+.text-btn:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+/* Login button */
+
+.submit-btn {
+  width: 100%;
+  min-height: 52px;
+  border: none;
+  border-radius: 11px;
+  background: linear-gradient(110deg, #ff174f, #d91b76, #8038e9);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 7px 22px rgba(255, 23, 79, 0.2);
+}
+
+.submit-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 30px rgba(255, 23, 79, 0.4);
+}
+
+.submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Back to login */
+
+.auth-card > .text-btn {
+  margin-top: 20px;
+}
+
+/* Headings */
+
+.auth-card h2 {
+  color: #ffffff;
+  font-size: 24px;
+  margin: 16px 0;
+}
+
+.auth-card h2 + p {
+  color: #aaa9c0;
+  line-height: 1.6;
+  margin-bottom: 22px;
+}
+
+/* Responsive */
+
+@media (max-width: 600px) {
+  .auth-card {
+    padding: 32px 22px;
+    border-radius: 18px;
+  }
+
+  .auth-card h1 {
+    font-size: 24px;
+  }
+
+  .auth-page {
+    padding: 20px 14px;
+  }
 }
