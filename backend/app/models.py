@@ -69,6 +69,8 @@ class WebSeries(Base):
     title = Column(String(255), nullable=False)
     description = Column(Text)
     poster_url = Column(Text)
+    website_url = Column(Text)
+    video_url = Column(Text)
 
     language_id = Column(Integer, ForeignKey("languages.id"))
     category_id = Column(Integer, ForeignKey("categories.id"))

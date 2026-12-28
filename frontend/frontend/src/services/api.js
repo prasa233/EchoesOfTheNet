@@ -841,6 +841,111 @@ export const runMovieSync = async (token) => {
   return response.data;
 };
 
+// ========================================
+// PHASE 11.2 - ADMIN WEB SERIES MANAGEMENT
+// ========================================
+
+export const getAdminWebSeries = async (token) => {
+  const response = await api.get(
+    "/admin/web-series",
+    authConfig(token)
+  );
+  return response.data;
+};
+
+export const getAdminWebSeriesDetails = async (seriesId, token) => {
+  const response = await api.get(
+    `/admin/web-series/${seriesId}`,
+    authConfig(token)
+  );
+  return response.data;
+};
+
+export const createAdminWebSeries = async (data, token) => {
+  const response = await api.post(
+    "/admin/web-series",
+    data,
+    authConfig(token)
+  );
+  return response.data;
+};
+
+export const updateAdminWebSeries = async (seriesId, data, token) => {
+  const response = await api.put(
+    `/admin/web-series/${seriesId}`,
+    data,
+    authConfig(token)
+  );
+  return response.data;
+};
+
+export const deleteAdminWebSeries = async (seriesId, token) => {
+  const response = await api.delete(
+    `/admin/web-series/${seriesId}`,
+    authConfig(token)
+  );
+  return response.data;
+};
+
+export const uploadAdminWebSeriesPoster = async (
+  seriesId,
+  file,
+  token
+) => {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await api.post(
+    `/admin/web-series/${seriesId}/poster`,
+    formData,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "multipart/form-data",
+      },
+    }
+  );
+
+  return response.data;
+};
+// ========================================
+// PHASE 11.2 - ADMIN EPISODE MANAGEMENT
+// ========================================
+
+export const getAdminSeriesEpisodes = async (seriesId, token) => {
+  const response = await api.get(
+    `/admin/web-series/${seriesId}/episodes`,
+    authConfig(token)
+  );
+  return response.data;
+};
+
+export const createAdminEpisode = async (data, token) => {
+  const response = await api.post(
+    "/admin/episodes",
+    data,
+    authConfig(token)
+  );
+  return response.data;
+};
+
+export const updateAdminEpisode = async (episodeId, data, token) => {
+  const response = await api.put(
+    `/admin/episodes/${episodeId}`,
+    data,
+    authConfig(token)
+  );
+  return response.data;
+};
+
+export const deleteAdminEpisode = async (episodeId, token) => {
+  const response = await api.delete(
+    `/admin/episodes/${episodeId}`,
+    authConfig(token)
+  );
+  return response.data;
+};
+
 // ==============================
 // DEFAULT EXPORT
 // ==============================

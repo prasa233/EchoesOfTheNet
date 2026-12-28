@@ -12,7 +12,11 @@ from app.schemas import (
     MovieReviewCreate,
     MovieRatingCreate,
     WatchProgressCreate,
-    EpisodeProgressCreate
+    EpisodeProgressCreate,
+    WebSeriesCreate,
+    WebSeriesUpdate,
+    EpisodeCreate,
+    EpisodeUpdate
 )
 
 from app.models import (
@@ -31,7 +35,11 @@ from app.models import (
 )
 
 from app.auth.routes import get_current_user, get_current_admin
-from app.storage.video_storage import save_video_upload, BACKEND_DIR
+from app.storage.video_storage import (
+    save_video_upload,
+    delete_local_video,
+    BACKEND_DIR,
+)
 from app.services.omdb import search_movie
 
 
@@ -148,11 +156,13 @@ async def upload_movie_video(
         )
 
         old_video_url = movie.video_url
-
         movie.video_url = saved_upload["video_url"]
 
         db.commit()
         db.refresh(movie)
+
+        if old_video_url and old_video_url != movie.video_url:
+            delete_local_video("movies", old_video_url)
 
         return {
             "message": "Movie video uploaded successfully",
@@ -177,6 +187,11 @@ async def upload_movie_video(
                 file_path.unlink()
 
         raise
+
+    finally:
+        await file.close()
+
+
 @router.post("/episodes/{episode_id}/upload")
 async def upload_episode_video(
     episode_id: int,
@@ -203,10 +218,17 @@ async def upload_episode_video(
             max_size_bytes=MAX_EPISODE_VIDEO_SIZE
         )
 
+        old_episode_video_url = episode.video_url
         episode.video_url = saved_upload["video_url"]
 
         db.commit()
         db.refresh(episode)
+
+        if (
+            old_episode_video_url
+            and old_episode_video_url != episode.video_url
+        ):
+            delete_local_video("episodes", old_episode_video_url)
 
         return {
             "message": "Episode video uploaded successfully",
@@ -231,22 +253,30 @@ async def upload_episode_video(
                 file_path.unlink()
 
         raise
+
+    finally:
+        await file.close()      
+
+      
+
+   
+        
+
+    
+
 # ==========================================
 # 1. GET ALL PUBLISHED MOVIES
 # ==========================================
 
 @router.get("/movies/")
 def get_movies(db: Session = Depends(get_db)):
-
     movies = (
         db.query(Movie)
         .filter(Movie.is_published.is_(True))
         .order_by(Movie.id.desc())
         .all()
     )
-
     return [movie_response(movie) for movie in movies]
-
 
 # ==========================================
 # 2. GET ALL PUBLISHED WEB SERIES
@@ -268,6 +298,7 @@ def get_web_series(db: Session = Depends(get_db)):
             "title": item.title,
             "description": item.description,
             "poster_url": item.poster_url,
+            
             "language_id": item.language_id,
             "category_id": item.category_id
         }
@@ -1189,11 +1220,12 @@ def get_web_series_details(
         "title": series.title,
         "description": series.description,
         "poster_url": series.poster_url,
+        "website_url": series.website_url,
+        "video_url": series.video_url,
         "language_id": series.language_id,
         "category_id": series.category_id,
         "total_episodes": episode_count
     }
-
 
 # GET WEB SERIES SEASONS
 @router.get("/web-series/{series_id}/seasons")
@@ -1216,12 +1248,22 @@ def get_web_series_seasons(
             detail="Web Series not found"
         )
 
-    seasons = (
+    # Always create Season 1 logically for every Web Series.
+    season_numbers = {1}
+
+    # Include additional seasons containing episodes.
+    existing_seasons = (
         db.query(Episode.season_number)
         .filter(Episode.series_id == series_id)
         .distinct()
         .order_by(Episode.season_number)
         .all()
+    )
+
+    season_numbers.update(
+        int(season_number)
+        for (season_number,) in existing_seasons
+        if season_number is not None
     )
 
     return [
@@ -1236,8 +1278,13 @@ def get_web_series_seasons(
                 .count()
             )
         }
-        for (season_number,) in seasons
+        for season_number in sorted(season_numbers)
     ]
+
+    
+        
+    
+       
 # ==========================================
 # GET EPISODES BY WEB SERIES
 # ==========================================
@@ -1615,5 +1662,411 @@ def delete_movie(
         "message": "Movie deleted successfully",
         "movie_id": movie_id
     }
+# =====================================================
+# PHASE 11.2 - ADMIN WEB SERIES MANAGEMENT
+# =====================================================
+
+from uuid import uuid4
+
+
+WEB_SERIES_POSTER_DIR = BACKEND_DIR / "uploads" / "photos"
+WEB_SERIES_POSTER_DIR.mkdir(parents=True, exist_ok=True)
+
+ALLOWED_POSTER_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_POSTER_SIZE = 10 * 1024 * 1024
+
+
+def admin_web_series_response(item):
+    return {
+        "id": item.id,
+        "title": item.title,
+        "description": item.description,
+        "poster_url": item.poster_url,
+        "website_url": item.website_url,
+        "video_url": item.video_url,
+        "language_id": item.language_id,
+        "category_id": item.category_id,
+        "is_published": item.is_published,
+        "created_at": item.created_at,
+    }
+
+
+def validate_web_series_references(db, language_id, category_id):
+    if language_id is not None:
+        language = db.query(Language).filter(
+            Language.id == language_id
+        ).first()
+
+        if not language:
+            raise HTTPException(status_code=404, detail="Language not found")
+
+    if category_id is not None:
+        category = db.query(Category).filter(
+            Category.id == category_id
+        ).first()
+
+        if not category:
+            raise HTTPException(status_code=404, detail="Category not found")
+
+
+@router.get("/admin/web-series")
+def admin_get_web_series(
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    records = db.query(WebSeries).order_by(WebSeries.id.desc()).all()
+    return [admin_web_series_response(item) for item in records]
+
+
+@router.get("/admin/web-series/{series_id}")
+def admin_get_web_series_details(
+    series_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    item = db.query(WebSeries).filter(WebSeries.id == series_id).first()
+
+    if not item:
+        raise HTTPException(status_code=404, detail="Web Series not found")
+
+    return admin_web_series_response(item)
+
+
+@router.post("/admin/web-series")
+def admin_create_web_series(
+    data: WebSeriesCreate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    validate_web_series_references(
+        db, data.language_id, data.category_id
+    )
+
+    item = WebSeries(**data.model_dump())
+
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+
+    return admin_web_series_response(item)
+
+
+@router.put("/admin/web-series/{series_id}")
+def admin_update_web_series(
+    series_id: int,
+    data: WebSeriesUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    item = db.query(WebSeries).filter(WebSeries.id == series_id).first()
+
+    if not item:
+        raise HTTPException(status_code=404, detail="Web Series not found")
+
+    updates = data.model_dump(exclude_unset=True)
+
+    if "language_id" in updates or "category_id" in updates:
+        validate_web_series_references(
+            db,
+            updates.get("language_id", item.language_id),
+            updates.get("category_id", item.category_id),
+        )
+
+    if "title" in updates and not updates["title"].strip():
+        raise HTTPException(status_code=400, detail="Title cannot be empty")
+
+    for key, value in updates.items():
+        setattr(item, key, value)
+
+    db.commit()
+    db.refresh(item)
+
+    return admin_web_series_response(item)
+
+
+@router.delete("/admin/web-series/{series_id}")
+def admin_delete_web_series(
+    series_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    item = db.query(WebSeries).filter(WebSeries.id == series_id).first()
+
+    if not item:
+        raise HTTPException(status_code=404, detail="Web Series not found")
+
+    episode_ids = [
+        row[0]
+        for row in db.query(Episode.id).filter(
+            Episode.series_id == series_id
+        ).all()
+    ]
+
+    try:
+        if episode_ids:
+            db.query(WatchHistory).filter(
+                WatchHistory.episode_id.in_(episode_ids)
+            ).delete(synchronize_session=False)
+
+            db.query(Episode).filter(
+                Episode.series_id == series_id
+            ).delete(synchronize_session=False)
+
+        db.delete(item)
+        db.commit()
+
+        return {
+            "message": "Web Series and associated episodes deleted successfully",
+            "series_id": series_id,
+        }
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+@router.post("/admin/web-series/{series_id}/poster")
+async def admin_upload_web_series_poster(
+    series_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    item = db.query(WebSeries).filter(WebSeries.id == series_id).first()
+
+    if not item:
+        raise HTTPException(status_code=404, detail="Web Series not found")
+
+    extension = Path(file.filename or "").suffix.lower()
+
+    if extension not in ALLOWED_POSTER_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail="Only JPG, JPEG, PNG and WebP images are allowed",
+        )
+
+    filename = f"{uuid4().hex}{extension}"
+    file_path = WEB_SERIES_POSTER_DIR / filename
+
+    try:
+        size = 0
+
+        with file_path.open("wb") as destination:
+            while True:
+                chunk = await file.read(1024 * 1024)
+
+                if not chunk:
+                    break
+
+                size += len(chunk)
+
+                if size > MAX_POSTER_SIZE:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="Poster image exceeds 10 MB",
+                    )
+
+                destination.write(chunk)
+
+        if size == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Poster image is empty",
+            )
+
+        item.poster_url = f"/uploads/photos/{filename}"
+
+        db.commit()
+        db.refresh(item)
+
+        return {
+            "message": "Web Series poster uploaded successfully",
+            "series_id": item.id,
+            "poster_url": item.poster_url,
+        }
+
+    except Exception:
+        db.rollback()
+
+        if file_path.exists():
+            file_path.unlink()
+
+        raise
+
+    finally:
+        await file.close()
+
+# ==========================================
+# PHASE 11.2 - ADMIN EPISODE MANAGEMENT
+# ==========================================
+
+def admin_episode_response(item):
+    return {
+        "id": item.id,
+        "series_id": item.series_id,
+        "season_number": item.season_number,
+        "episode_number": item.episode_number,
+        "title": item.title,
+        "description": item.description,
+        "video_url": item.video_url,
+        "duration_seconds": item.duration_seconds,
+    }
+
+
+def validate_episode_number(
+    db,
+    series_id,
+    season_number,
+    episode_number,
+    exclude_episode_id=None,
+):
+    query = db.query(Episode).filter(
+        Episode.series_id == series_id,
+        Episode.season_number == season_number,
+        Episode.episode_number == episode_number,
+    )
+
+    if exclude_episode_id is not None:
+        query = query.filter(Episode.id != exclude_episode_id)
+
+    if query.first():
+        raise HTTPException(
+            status_code=409,
+            detail="This episode number already exists in this season.",
+        )
+
+
+@router.get("/admin/web-series/{series_id}/episodes")
+def admin_get_series_episodes(
+    series_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    series = db.query(WebSeries).filter(
+        WebSeries.id == series_id
+    ).first()
+
+    if not series:
+        raise HTTPException(404, "Web Series not found")
+
+    episodes = db.query(Episode).filter(
+        Episode.series_id == series_id
+    ).order_by(
+        Episode.season_number,
+        Episode.episode_number,
+    ).all()
+
+    return [admin_episode_response(item) for item in episodes]
+
+
+@router.post("/admin/episodes")
+def admin_create_episode(
+    data: EpisodeCreate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    series = db.query(WebSeries).filter(
+        WebSeries.id == data.series_id
+    ).first()
+
+    if not series:
+        raise HTTPException(404, "Web Series not found")
+
+    validate_episode_number(
+        db,
+        data.series_id,
+        data.season_number,
+        data.episode_number,
+    )
+
+    episode = Episode(**data.model_dump())
+
+    db.add(episode)
+    db.commit()
+    db.refresh(episode)
+
+    return admin_episode_response(episode)
+
+
+@router.put("/admin/episodes/{episode_id}")
+def admin_update_episode(
+    episode_id: int,
+    data: EpisodeUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    episode = db.query(Episode).filter(
+        Episode.id == episode_id
+    ).first()
+
+    if not episode:
+        raise HTTPException(404, "Episode not found")
+
+    updates = data.model_dump(exclude_unset=True)
+
+    if "title" in updates and not updates["title"].strip():
+        raise HTTPException(400, "Episode title cannot be empty")
+
+    new_series_id = updates.get("series_id", episode.series_id)
+    new_season_number = updates.get(
+        "season_number", episode.season_number or 1
+    )
+    new_episode_number = updates.get(
+        "episode_number", episode.episode_number
+    )
+
+    series = db.query(WebSeries).filter(
+        WebSeries.id == new_series_id
+    ).first()
+
+    if not series:
+        raise HTTPException(404, "Web Series not found")
+
+    validate_episode_number(
+        db,
+        new_series_id,
+        new_season_number,
+        new_episode_number,
+        exclude_episode_id=episode_id,
+    )
+
+    for key, value in updates.items():
+        setattr(episode, key, value)
+
+    db.commit()
+    db.refresh(episode)
+
+    return admin_episode_response(episode)
+
+
+@router.delete("/admin/episodes/{episode_id}")
+def admin_delete_episode(
+    episode_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    episode = db.query(Episode).filter(
+        Episode.id == episode_id
+    ).first()
+
+    if not episode:
+        raise HTTPException(404, "Episode not found")
+
+    try:
+        db.query(WatchHistory).filter(
+            WatchHistory.episode_id == episode_id
+        ).delete(synchronize_session=False)
+
+        db.delete(episode)
+        db.commit()
+
+        return {
+            "message": "Episode deleted successfully",
+            "episode_id": episode_id,
+        }
+
+    except Exception:
+        db.rollback()
+        raise
 
     

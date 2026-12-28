@@ -12,7 +12,8 @@ import {
   Bookmark,
   Trash2,
   Sparkles,
-  RefreshCw
+  RefreshCw,
+  Tv
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
@@ -58,6 +59,8 @@ import Photos from "./Photos";
 import Music from "./Music";
 import { API_BASE_URL, SERVER_URL } from "../config";
 import Reels from "./Reels";
+import AdminWebSeries from "./AdminWebSeries";
+import AdminEpisodes from "./AdminEpisodes";
 // ==================================================
 // HELPERS
 // ==================================================
@@ -96,6 +99,32 @@ function formatMovie(movie) {
     genre: movie.genre || "EON Original",
     contentType: "ORIGINAL MOVIE"
   };
+}
+function getYouTubeEmbedUrl(url) {
+  if (!url) return null;
+
+  try {
+    const parsed = new URL(url);
+    let videoId = "";
+
+    if (parsed.hostname.includes("youtu.be")) {
+      videoId = parsed.pathname.split("/").filter(Boolean)[0];
+    } else if (
+      parsed.hostname.includes("youtube.com") ||
+      parsed.hostname.includes("youtube-nocookie.com")
+    ) {
+      videoId =
+        parsed.searchParams.get("v") ||
+        parsed.pathname.match(/\/(?:embed|shorts|live)\/([^/?]+)/)?.[1] ||
+        "";
+    }
+
+    return videoId
+      ? `https://www.youtube-nocookie.com/embed/${videoId}`
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function formatTime(seconds = 0) {
@@ -214,6 +243,9 @@ function MovieCard({
 // ==================================================
 
 function Home({ user, onLogout }) {
+    const isAdmin =
+    user?.role?.toLowerCase() === "admin" ||
+    user?.is_admin === true;
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [playerMovie, setPlayerMovie] = useState(null);
   // Phase 9 - Movie Subtitles
@@ -241,6 +273,7 @@ const [episodeSubtitleLoading, setEpisodeSubtitleLoading] = useState(false);
 
   const [movies, setMovies] = useState([]);
   const [series, setSeries] = useState([]);
+  const [activeSeriesSlide, setActiveSeriesSlide] = useState(0);
   const [recommendations, setRecommendations] = useState([]);
   const [trendingMovies, setTrendingMovies] = useState([]);
   const [popularTeluguMovies, setPopularTeluguMovies] = useState([]);
@@ -375,8 +408,8 @@ const getYouTubeVideoId = (url) => {
 
     return () => window.clearInterval(interval);
   }, []);
-   
-  
+
+
   // ==================================================
   // LOAD MOVIES, SERIES AND FILTERS
   // ==================================================
@@ -457,12 +490,12 @@ const getYouTubeVideoId = (url) => {
       active = false;
     };
   }, []);
-    
-     
-      
 
-  
-      
+
+
+
+
+
 
   // ==================================================
   // TRENDING AND POPULAR TELUGU MOVIES - PHASE 5
@@ -720,6 +753,17 @@ const getYouTubeVideoId = (url) => {
     return;
   }
 
+
+if (
+  section === "Notifications" ||
+  section === "Admin Dashboard" ||
+  section === "Web Series Manager" ||
+  section === "Episode Manager" ||
+  section === "Profile"
+) {
+  return;
+}
+
   const sectionIds = {
     Movies: "movies",
     "Web Series": "series",
@@ -846,6 +890,24 @@ const getYouTubeVideoId = (url) => {
     !globalLanguage ||
     Number(item.language_id) === Number(globalLanguage)
   );
+  useEffect(() => {
+  if (filteredSeries.length <= 1) {
+    setActiveSeriesSlide(0);
+    return;
+  }
+
+  const timer = window.setInterval(() => {
+    setActiveSeriesSlide((current) =>
+      (current + 1) % filteredSeries.length
+    );
+  }, 5000);
+
+  return () => window.clearInterval(timer);
+}, [filteredSeries.length, globalLanguage]);
+const featuredSeries =
+  filteredSeries[activeSeriesSlide] || filteredSeries[0];
+
+
 
 
   // ==================================================
@@ -1515,7 +1577,34 @@ const getYouTubeVideoId = (url) => {
 />
 
 <main>
-  {activePage === "Admin Dashboard" ? (
+  {activePage === "Episode Manager" ? (
+  user?.role?.toLowerCase() === "admin" ? (
+    <AdminEpisodes
+      onBack={() => handleNavigate("Web Series Manager")}
+    />
+  ) : (
+    <section className="content-section">
+      <h2>Access Denied</h2>
+      <p>Admin access is required to manage episodes.</p>
+    </section>
+  )
+) : activePage === "Web Series Manager" ? (
+
+  user?.role?.toLowerCase() === "admin" ? (
+    <AdminWebSeries
+  onBack={() => handleNavigate("Admin Dashboard")}
+  onManageEpisodes={() => handleNavigate("Episode Manager")}
+/>
+
+
+  ) : (
+    <section className="content-section">
+      <h2>Access Denied</h2>
+      <p>Admin access is required to manage Web Series.</p>
+    </section>
+  )
+) : activePage === "Admin Dashboard" ? (
+
     user?.role?.toLowerCase() === "admin" ? (
       <AdminDashboard />
     ) : (
@@ -1702,6 +1791,24 @@ const getYouTubeVideoId = (url) => {
                 </div>
               </div>
             </section>
+            {isAdmin && (
+  <button
+    type="button"
+    className={`nav-link ${
+      activePage === "Web Series Manager" ? "active" : ""
+    }`}
+    onClick={() => handleNavigation("Web Series Manager")}
+  >
+    <Tv
+      className="nav-item-icon"
+      size={19}
+      strokeWidth={2.2}
+    />
+    <span className="nav-item-text">
+      Web Series Manager
+    </span>
+  </button>
+)}
 
             {/* NOTICES */}
 
@@ -2009,6 +2116,63 @@ const getYouTubeVideoId = (url) => {
                   {filteredSeries.length} Titles
                 </span>
               </div>
+              {!loading && featuredSeries && (
+  <div className="web-series-carousel">
+    <button
+      type="button"
+      className="series-slide-arrow prev"
+      aria-label="Previous series"
+      onClick={() =>
+        setActiveSeriesSlide((current) =>
+          (current - 1 + filteredSeries.length) % filteredSeries.length
+        )
+      }
+    >
+      ‹
+    </button>
+
+    <button
+      type="button"
+      className="series-slide-feature"
+      style={{
+        backgroundImage: `linear-gradient(90deg, rgba(5,5,12,.96), rgba(5,5,12,.55), rgba(5,5,12,.12)), url("${featuredSeries.poster_url || ""}")`
+      }}
+      onClick={() => handleSeriesMoreInfo(featuredSeries)}
+    >
+      <div className="series-slide-copy">
+        <span className="section-label">EON ORIGINAL SERIES</span>
+        <h2>{featuredSeries.title}</h2>
+        <p>{featuredSeries.description || "Discover this exciting web series."}</p>
+        <span className="series-slide-cta">Explore Series →</span>
+      </div>
+    </button>
+
+    <button
+      type="button"
+      className="series-slide-arrow next"
+      aria-label="Next series"
+      onClick={() =>
+        setActiveSeriesSlide((current) =>
+          (current + 1) % filteredSeries.length
+        )
+      }
+    >
+      ›
+    </button>
+
+    <div className="series-slide-dots">
+      {filteredSeries.map((item, index) => (
+        <button
+          key={item.id}
+          type="button"
+          aria-label={`Show ${item.title}`}
+          className={index === activeSeriesSlide ? "active" : ""}
+          onClick={() => setActiveSeriesSlide(index)}
+        />
+      ))}
+    </div>
+  </div>
+)}
 
               {loading ? (
                 <p>Loading web series...</p>
@@ -2286,9 +2450,9 @@ const getYouTubeVideoId = (url) => {
   </div>
 )}
 
-     
-            
-       
+
+
+
 
       {/* PHASE 6 - EPISODE VIDEO PLAYER */}
 
@@ -2580,6 +2744,47 @@ src={
                 <p className="modal-description">
                   {selectedSeries.description || "No description available."}
                 </p>
+                {/* Official Web Series Website */}
+{selectedSeries.website_url && (
+  <div className="series-external-links">
+    <a
+      href={selectedSeries.website_url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="info-button"
+    >
+      Visit Official Website
+    </a>
+  </div>
+)}
+
+{/* Direct Web Series Video Player */}
+{selectedSeries.video_url && (
+  <div className="series-direct-player">
+    <h3>Watch Full Series</h3>
+
+    {getYouTubeEmbedUrl(selectedSeries.video_url) ? (
+      <iframe
+        className="series-video-player"
+        src={getYouTubeEmbedUrl(selectedSeries.video_url)}
+        title={`${selectedSeries.title} video`}
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
+    ) : (
+      <video
+        controls
+        playsInline
+        preload="metadata"
+        className="series-video-player"
+      >
+        <source src={selectedSeries.video_url} />
+        Your browser does not support this video.
+      </video>
+    )}
+  </div>
+)}
 
                 <p>
                   <strong>Release Year:</strong>{" "}

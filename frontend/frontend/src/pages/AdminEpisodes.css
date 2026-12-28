@@ -1,0 +1,218 @@
+.admin-episodes-page {
+  min-height: 100vh;
+  padding: 35px;
+  color: #f8fafc;
+  background: #090912;
+}
+
+.admin-episodes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.admin-episodes-header span {
+  color: #ff3158;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.admin-episodes-header h1 {
+  margin: 8px 0;
+  font-size: 32px;
+}
+
+.admin-episodes-header p,
+.episode-form-description {
+  color: #a1a1aa;
+}
+
+.admin-episodes-header button,
+.episode-form-actions button,
+.episode-row-actions button {
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 17px;
+  color: white;
+  background: #ff3158;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.episode-series-selector,
+.episode-form-card,
+.episode-list-section {
+  margin-bottom: 25px;
+  padding: 25px;
+  border: 1px solid #29293b;
+  border-radius: 14px;
+  background: #12121f;
+}
+
+.episode-series-selector label,
+.episode-form-card label {
+  display: block;
+  margin-bottom: 9px;
+  color: #e4e4e7;
+  font-weight: 700;
+}
+
+.episode-series-selector select,
+.episode-form-card input,
+.episode-form-card textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #343449;
+  border-radius: 8px;
+  outline: none;
+  color: white;
+  background: #090912;
+}
+
+.episode-series-selector select:focus,
+.episode-form-card input:focus,
+.episode-form-card textarea:focus {
+  border-color: #ff3158;
+}
+
+.episode-form-card h2,
+.episode-list-section h2 {
+  margin-top: 0;
+}
+
+.episode-form-description {
+  margin-bottom: 22px;
+}
+
+.episode-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.episode-field-wide {
+  grid-column: 1 / -1;
+}
+
+.episode-form-card small,
+.episode-admin-table small {
+  display: block;
+  margin-top: 5px;
+  color: #a1a1aa;
+  font-size: 12px;
+}
+
+.episode-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.episode-form-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.episode-form-actions .episode-cancel-btn {
+  background: #3f3f52;
+}
+
+.episode-alert {
+  margin-bottom: 18px;
+  padding: 13px 16px;
+  border-radius: 8px;
+}
+
+.episode-success {
+  color: #86efac;
+  background: #123222;
+}
+
+.episode-error {
+  color: #fca5a5;
+  background: #3a171d;
+}
+
+.episode-season-group {
+  margin-top: 25px;
+}
+
+.episode-season-group h3 {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #343449;
+  color: #ff718b;
+}
+
+.episode-table-wrap {
+  overflow-x: auto;
+}
+
+.episode-admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 700px;
+}
+
+.episode-admin-table th,
+.episode-admin-table td {
+  padding: 14px;
+  border-bottom: 1px solid #29293b;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.episode-admin-table th {
+  color: #a1a1aa;
+  font-size: 13px;
+}
+
+.episode-admin-table td {
+  color: #e4e4e7;
+}
+
+.episode-row-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.episode-row-actions button {
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.episode-row-actions .episode-delete-btn {
+  background: #dc2626;
+}
+
+@media (max-width: 700px) {
+  .admin-episodes-page {
+    padding: 18px;
+  }
+
+  .admin-episodes-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-episodes-header h1 {
+    font-size: 26px;
+  }
+
+  .episode-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .episode-field-wide {
+    grid-column: auto;
+  }
+
+  .episode-series-selector,
+  .episode-form-card,
+  .episode-list-section {
+    padding: 17px;
+  }
+}
