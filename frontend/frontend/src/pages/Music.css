@@ -467,3 +467,110 @@
     height: 180px;
   }
 }
+
+/* Simplified Music Upload Form */
+
+.music-simple-form {
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.music-simple-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.music-simple-form .music-full-width {
+  grid-column: 1 / -1;
+}
+
+.music-simple-form input,
+.music-simple-form select {
+  width: 100%;
+  min-height: 48px;
+}
+
+.music-simple-form .music-file-input small {
+  display: block;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+  color: #b9b9c8;
+}
+
+@media (max-width: 650px) {
+  .music-simple-form {
+    grid-template-columns: 1fr;
+  }
+
+  .music-simple-form .music-full-width {
+    grid-column: auto;
+  }
+}
+
+.music-method-tabs {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.music-method-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border: 1px solid #34344a;
+  border-radius: 10px;
+  background: #171725;
+  color: #ddd;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.music-method-tabs button.active {
+  background: #ff3158;
+  border-color: #ff3158;
+  color: white;
+}
+
+.music-file-input input[type="file"] {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.music-file-input small {
+  display: block;
+  margin-top: 10px;
+  color: #b8b8c8;
+}
+
+.music-delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 16px;
+  border: 1px solid rgba(255, 75, 75, 0.4);
+  border-radius: 8px;
+  background: rgba(255, 65, 65, 0.1);
+  color: #ff6262;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.music-delete-button:hover:not(:disabled) {
+  background: #e53945;
+  color: #ffffff;
+  border-color: #e53945;
+}
+
+.music-delete-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -579,6 +579,27 @@ export const uploadReelVideo = async (
 
   return response.data;
 };
+// Replace an existing Reel video
+export const replaceReelVideo = async (
+  reelId,
+  formData,
+  token,
+  onUploadProgress
+) => {
+  const response = await api.put(
+    `/reels/${reelId}/upload`,
+    formData,
+    {
+      headers: {
+        ...authConfig(token).headers,
+        "Content-Type": "multipart/form-data",
+      },
+      onUploadProgress,
+    }
+  );
+
+  return response.data;
+};
 
 // ========================================
 // PHASE 8 - SHORT VIDEOS API
@@ -694,15 +715,22 @@ export const getMusic = async (
 };
 
 // Upload music file
+
 export const uploadMusic = async (formData, token) => {
   const response = await api.post(
     "/music/upload",
     formData,
-    authConfig(token)
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": undefined,
+      },
+    }
   );
 
   return response.data;
 };
+
 
 // Add music using direct audio URL
 export const addMusicByUrl = async (musicData, token) => {
@@ -733,6 +761,15 @@ export const searchJamendoCatalog = async (
       ...(languageCode ? { language_code: languageCode } : {}),
     },
   });
+
+  return response.data;
+};
+// Delete music
+export const deleteMusic = async (musicId, token) => {
+  const response = await api.delete(
+    `/music/${musicId}`,
+    authConfig(token)
+  );
 
   return response.data;
 };

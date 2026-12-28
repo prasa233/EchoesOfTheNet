@@ -1,4 +1,7 @@
 
+/* =====================================
+   MAIN NAVBAR
+===================================== */
 
 .ott-navbar {
   width: 100%;
@@ -6,13 +9,15 @@
   padding: 12px 2%;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 18px;
   background: #090912;
   border-bottom: 1px solid rgba(255,255,255,0.1);
   position: sticky;
   top: 0;
   z-index: 1000;
 }
+
+/* BRAND */
 
 .nav-brand {
   flex-shrink: 0;
@@ -26,11 +31,35 @@
   font-size: 19px;
   white-space: nowrap;
   letter-spacing: 1px;
+  margin: 0;
 }
 
 .nav-brand h2 span {
   color: #ff416c;
 }
+
+/* MOBILE BUTTON */
+
+.mobile-menu-btn {
+  display: none;
+  border: none;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  padding: 8px;
+}
+
+/* MENU PANEL */
+
+.nav-menu-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* NAVIGATION */
 
 .nav-links {
   flex: 1;
@@ -42,13 +71,16 @@
   scrollbar-width: none;
 }
 
+.nav-links::-webkit-scrollbar {
+  display: none;
+}
 
 .nav-link {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 8px;
   padding: 11px 10px;
   border: none;
   border-radius: 8px;
@@ -68,9 +100,23 @@
 
 .nav-link:hover,
 .nav-link.active {
-  background: rgba(255,65,108,0.13);
+  background: rgba(255,65,108,0.15);
   color: white;
 }
+
+/* NOTIFICATION */
+
+.nav-notification-badge {
+  min-width: 18px;
+  padding: 2px 5px;
+  border-radius: 20px;
+  background: #ff3158;
+  color: white;
+  font-size: 10px;
+  text-align: center;
+}
+
+/* ACTIONS */
 
 .nav-actions {
   display: flex;
@@ -89,106 +135,233 @@
 }
 
 .nav-language select {
-  max-width: 100px;
+  max-width: 110px;
   border: none;
   outline: none;
   background: #171725;
   color: white;
-  padding: 8px;
-  border-radius: 6px;
+  padding: 9px;
+  border-radius: 7px;
 }
 
 .nav-user,
 .logout-btn {
   border: none;
   background: #171725;
-  padding: 9px 11px;
+  padding: 10px 12px;
   border-radius: 7px;
   cursor: pointer;
+  color: white;
 }
 
 .logout-btn {
   background: #ff3158;
-  color: white;
 }
 
-.nav-notification-badge {
-  min-width: 18px;
-  padding: 2px 5px;
-  border-radius: 20px;
-  background: #ff3158;
-  color: white;
-  font-size: 10px;
-  text-align: center;
-}
-
-.mobile-menu-btn {
-  display: none;
-  border: none;
-  background: transparent;
-  color: white;
-  cursor: pointer;
-}
+/* =====================================
+   TABLET
+===================================== */
 
 @media (max-width: 1100px) {
-  .nav-link {
-    padding: 9px 7px;
-    font-size: 12px;
+  .ott-navbar {
+    gap: 8px;
   }
 
   .nav-brand h2 {
     font-size: 16px;
   }
+
+  .nav-link {
+    padding: 9px 7px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .nav-actions {
+    gap: 6px;
+  }
 }
 
+/* =====================================
+   MOBILE NAVIGATION DRAWER
+===================================== */
+
 @media (max-width: 900px) {
+
   .ott-navbar {
-    flex-wrap: wrap;
+    min-height: 72px;
+    padding: 12px 20px;
     justify-content: space-between;
+    position: sticky;
+    top: 0;
+  }
+
+  .nav-brand h2 {
+    font-size: 19px;
   }
 
   .mobile-menu-btn {
-    display: block;
-  }
-.nav-links {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-  overflow: visible;
-}
-
-
-
-  .nav-links.open {
     display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1002;
+  }
+
+  /* CLOSED MENU */
+
+  .nav-menu-panel {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    width: min(88vw, 360px);
+    max-height: calc(100dvh - 90px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 12px 12px 18px;
+    background: #090912;
+    border: 1px solid rgba(255,255,255,0.09);
+    border-top: 1px solid rgba(255,255,255,0.12);
+    border-radius: 0 0 0 14px;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.55);
+    scrollbar-width: thin;
+    scrollbar-color: #414152 #090912;
+    z-index: 1001;
+  }
+
+  /* OPEN MENU */
+
+  .nav-menu-panel.open {
+    display: flex;
+    animation: navDrawerOpen 0.22s ease;
+  }
+
+  @keyframes navDrawerOpen {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* VERTICAL LINKS */
+
+  .nav-links {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    overflow: visible;
   }
 
   .nav-link {
+    width: 100%;
+    min-height: 55px;
+    display: flex;
+    align-items: center;
     justify-content: flex-start;
-    width: 100%;
-    padding: 12px;
-    font-size: 14px;
+    gap: 13px;
+    padding: 13px 15px;
+    font-size: 15px;
+    font-weight: 500;
+    border-radius: 9px;
+    text-align: left;
   }
 
-  .nav-actions {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    width: 100%;
+  .nav-link svg {
+    width: 25px;
+    height: 25px;
   }
-}
 
-@media (max-width: 480px) {
+  .nav-link.active {
+    background: rgba(255,49,88,0.16);
+    color: white;
+  }
+
+  /* BOTTOM ACTIONS */
+
   .nav-actions {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,0.12);
+  }
+
+  .nav-language {
+    gap: 6px;
+  }
+
+  .nav-language select {
+    width: 112px;
+    max-width: 112px;
+    padding: 10px 7px;
+    font-size: 13px;
+  }
+
+  .nav-user,
+  .logout-btn {
+    min-height: 48px;
+    padding: 10px 11px;
+    justify-content: center;
+    font-size: 13px;
   }
 
   .nav-user span {
-    max-width: 100px;
+    max-width: 85px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+/* =====================================
+   SMALL MOBILE
+===================================== */
+
+@media (max-width: 480px) {
+
+  .ott-navbar {
+    min-height: 68px;
+    padding: 10px 15px;
+  }
+
+  .nav-brand h2 {
+    font-size: 17px;
+    letter-spacing: 0.7px;
+  }
+
+  .nav-menu-panel {
+    width: min(92vw, 360px);
+  }
+
+  .nav-actions {
+    gap: 6px;
+  }
+
+  .nav-language select {
+    width: 105px;
+  }
+
+  .nav-user,
+  .logout-btn {
+    padding: 9px 8px;
+    gap: 5px;
+  }
+
+  .nav-user span {
+    max-width: 65px;
   }
 }

@@ -329,7 +329,7 @@ def add_music_url(
     except Exception:
         db.rollback()
         raise
-  
+
 load_dotenv()
 
 @router.get("/catalog/search")
@@ -453,7 +453,7 @@ def search_jamendo_catalog(
             status_code=502,
             detail="Invalid response received from Jamendo"
         )
-  
+
 # ========================================
 # JAMENDO MUSIC CATALOGUE SEARCH
 # ========================================
@@ -622,14 +622,63 @@ def search_jamendo_catalog(
         raise HTTPException(
             status_code=502,
             detail="Invalid response received from Jamendo"
-        )    
-            
+        )
+
+# ========================================
+# DELETE MUSIC
+# ========================================
+
+@router.delete("/{music_id}")
+def delete_music(
+    music_id: int,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
+):
+    music = db.query(Music).filter(
+        Music.id == music_id
+    ).first()
+
+    if not music:
+        raise HTTPException(
+            status_code=404,
+            detail="Music not found"
+        )
+
+    # Users can delete only their own music
+    if music.user_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not allowed to delete this music"
+        )
+
+    audio_url = music.audio_url or ""
+
+    # Delete the database record first
+    db.delete(music)
+    db.commit()
+
+    # Remove the uploaded file, if it belongs to our music folder
+    if audio_url.startswith("/uploads/music/"):
+        filename = Path(audio_url).name
+        file_path = (MUSIC_DIR / filename).resolve()
+        music_dir = MUSIC_DIR.resolve()
+
+        if file_path.parent == music_dir and file_path.is_file():
+            try:
+                file_path.unlink()
+            except OSError:
+                pass
+
+    return {
+        "message": "Music deleted successfully",
+        "music_id": music_id
+    }
 
 
-        
-        
-       
 
-        
-                
-            
+
+
+
+
+
+

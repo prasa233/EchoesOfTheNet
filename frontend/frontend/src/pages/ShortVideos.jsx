@@ -144,6 +144,7 @@ function ShortVideos({ token, globalLanguage = "" }) {
   const [deletingId, setDeletingId] = useState(null);
 
   const viewedRef = useRef(new Set());
+  const shortVideoObserverRef = useRef(null);
 
   // Form states
   const [title, setTitle] = useState("");
@@ -187,6 +188,69 @@ function ShortVideos({ token, globalLanguage = "" }) {
       effectiveLanguage === "all" ||
       Number(video.language_id) === Number(effectiveLanguage)
   );
+  // Automatically play only the visible direct video
+useEffect(() => {
+  const videoElements = document.querySelectorAll(
+    ".short-video-player video[data-short-video-id]"
+  );
+
+  const visibilityMap = new Map();
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        visibilityMap.set(
+          entry.target,
+          entry.isIntersecting ? entry.intersectionRatio : 0
+        );
+      });
+
+      const activeVideo = [...visibilityMap.entries()]
+        .filter(
+          ([video, ratio]) =>
+            video.isConnected && ratio >= 0.6
+        )
+        .sort((a, b) => b[1] - a[1])[0]?.[0];
+
+      videoElements.forEach((video) => {
+        if (video === activeVideo) {
+          video.muted = muted;
+
+          const playPromise = video.play();
+
+          if (playPromise?.catch) {
+            playPromise.catch(() => {
+              // Browser may require the user to press Play.
+            });
+          }
+        } else {
+          video.pause();
+        }
+      });
+    },
+    {
+      threshold: [0, 0.25, 0.5, 0.6, 0.8, 1],
+    }
+  );
+
+  shortVideoObserverRef.current = observer;
+
+  videoElements.forEach((video) => {
+    visibilityMap.set(video, 0);
+    observer.observe(video);
+  });
+
+  return () => {
+    observer.disconnect();
+    shortVideoObserverRef.current = null;
+
+    videoElements.forEach((video) => {
+      video.pause();
+    });
+
+    visibilityMap.clear();
+  };
+}, [videos, effectiveLanguage, muted]);
 
   // Reset form
   const resetForm = () => {
@@ -420,13 +484,16 @@ function ShortVideos({ token, globalLanguage = "" }) {
     if (source.type === "video") {
       return (
         <video
-          src={source.url}
-          controls
-          playsInline
-          muted={muted}
-          preload="metadata"
-          onPlay={() => handleView(video.id)}
-        />
+         data-short-video-id={video.id}
+         src={source.url}
+         controls
+         playsInline
+         muted={muted}
+         loop
+         preload="metadata"
+         onPlay={() => handleView(video.id)}
+/>
+
       );
     }
 

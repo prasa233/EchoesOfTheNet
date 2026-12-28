@@ -79,120 +79,135 @@ export default function Navbar({
         </h2>
       </button>
 
-      {/* MOBILE MENU */}
+      {/* MOBILE MENU BUTTON */}
       <button
         type="button"
         className="mobile-menu-btn"
         onClick={() => setMenuOpen((previous) => !previous)}
-        aria-label="Toggle navigation menu"
+        aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
         aria-expanded={menuOpen}
       >
-        {menuOpen ? <X size={24} /> : <Menu size={24} />}
+        {menuOpen ? <X size={27} /> : <Menu size={27} />}
       </button>
 
-      {/* NAVIGATION */}
-      <nav
-        className={`nav-links ${menuOpen ? "open" : ""}`}
-        aria-label="Main navigation"
-      >
-        {navigationItems.map((item) => {
-          const Icon = item.icon;
+      {/* MENU PANEL */}
+      <div className={`nav-menu-panel ${menuOpen ? "open" : ""}`}>
 
-          return (
+        {/* NAVIGATION */}
+        <nav className="nav-links" aria-label="Main navigation">
+
+          {navigationItems.map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <button
+                type="button"
+                key={item.name}
+                className={`nav-link ${
+                  activePage === item.name ? "active" : ""
+                }`}
+                style={{ "--icon-color": item.color }}
+                onClick={() => handleNavigation(item.name)}
+              >
+                <Icon
+                  className="nav-item-icon"
+                  size={22}
+                  strokeWidth={2.2}
+                />
+
+                <span className="nav-item-text">
+                  {item.name}
+                </span>
+
+                {item.name === "Notifications" &&
+                  unreadNotificationCount > 0 && (
+                    <span className="nav-notification-badge">
+                      {unreadNotificationCount > 99
+                        ? "99+"
+                        : unreadNotificationCount}
+                    </span>
+                  )}
+              </button>
+            );
+          })}
+
+          {isAdmin && (
+            <>
+              <button
+                type="button"
+                className={`nav-link ${
+                  activePage === "Admin Dashboard" ? "active" : ""
+                }`}
+                onClick={() => handleNavigation("Admin Dashboard")}
+              >
+                <ShieldCheck className="nav-item-icon" size={22} />
+                <span className="nav-item-text">Admin Panel</span>
+              </button>
+
+              <button
+                type="button"
+                className={`nav-link ${
+                  activePage === "Web Series Manager" ? "active" : ""
+                }`}
+                onClick={() => handleNavigation("Web Series Manager")}
+              >
+                <Tv className="nav-item-icon" size={22} />
+                <span className="nav-item-text">
+                  Web Series Manager
+                </span>
+              </button>
+            </>
+          )}
+
+        </nav>
+
+        {/* RIGHT ACTIONS */}
+        <div className="nav-actions">
+
+          <div className="nav-language">
+            <Languages size={22} />
+
+            <select
+              aria-label="Select language"
+              value={globalLanguage}
+              onChange={(event) =>
+                onLanguageChange?.(event.target.value)
+              }
+            >
+              <option value="">All Languages</option>
+
+              {languages.map((language) => (
+                <option
+                  key={language.id}
+                  value={String(language.id)}
+                >
+                  {language.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="button"
+            className="nav-user"
+            onClick={() => handleNavigation("Profile")}
+          >
+            <User size={22} />
+            <span>{userName}</span>
+          </button>
+
+          {user && (
             <button
               type="button"
-              key={item.name}
-              className={`nav-link ${
-                activePage === item.name ? "active" : ""
-              }`}
-              style={{ "--icon-color": item.color }}
-              onClick={() => handleNavigation(item.name)}
+              className="logout-btn"
+              onClick={handleLogout}
             >
-              <Icon
-                className="nav-item-icon"
-                size={19}
-                strokeWidth={2.2}
-              />
-
-              <span className="nav-item-text">
-                {item.name}
-              </span>
-
-              {item.name === "Notifications" &&
-                unreadNotificationCount > 0 && (
-                  <span className="nav-notification-badge">
-                    {unreadNotificationCount > 99
-                      ? "99+"
-                      : unreadNotificationCount}
-                  </span>
-                )}
+              <LogOut size={20} />
+              <span>Logout</span>
             </button>
-          );
-        })}
+          )}
 
-        {isAdmin && (
-          <button
-            type="button"
-            className={`nav-link ${
-              activePage === "Admin Dashboard" ? "active" : ""
-            }`}
-            onClick={() => handleNavigation("Admin Dashboard")}
-          >
-            <ShieldCheck
-              className="nav-item-icon"
-              size={19}
-              strokeWidth={2.2}
-            />
-            <span className="nav-item-text">
-              Admin Panel
-            </span>
-          </button>
-        )}
-      </nav>
-
-      {/* RIGHT ACTIONS */}
-      <div className="nav-actions">
-
-        <div className="nav-language">
-  <Languages size={19} />
-
-  <select
-    aria-label="Select language"
-    value={globalLanguage}
-    onChange={(event) =>
-      onLanguageChange?.(event.target.value)
-    }
-  >
-    <option value="">All Languages</option>
-
-    {languages.map((language) => (
-      <option key={language.id} value={String(language.id)}>
-        {language.name}
-      </option>
-    ))}
-  </select>
-</div>
-
-        <button
-          type="button"
-          className="nav-user"
-          onClick={() => handleNavigation("Profile")}
-        >
-          <User size={19} />
-          <span>{userName}</span>
-        </button>
-
-        {user && (
-          <button
-            type="button"
-            className="logout-btn"
-            onClick={handleLogout}
-          >
-            <LogOut size={18} />
-            <span>Logout</span>
-          </button>
-        )}
-
+        </div>
       </div>
     </header>
   );

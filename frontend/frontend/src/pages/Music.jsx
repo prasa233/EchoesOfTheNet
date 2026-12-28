@@ -8,6 +8,7 @@ import {
   Link as LinkIcon,
   Play,
   Headphones,
+  Trash2,
 } from "lucide-react";
 
 import {
@@ -16,6 +17,7 @@ import {
   uploadMusic,
   addMusicByUrl,
    searchJamendoCatalog,
+     deleteMusic,
 } from "../services/api";
 
 import { SERVER_URL } from "../config";
@@ -69,6 +71,36 @@ const [catalogResults, setCatalogResults] = useState([]);
 const [catalogLoading, setCatalogLoading] = useState(false);
 const [catalogError, setCatalogError] = useState("");
 const [selectedCatalogTrack, setSelectedCatalogTrack] = useState("");
+const [deletingId, setDeletingId] = useState(null);
+
+const getApiErrorMessage = (err, fallback) => {
+  const detail = err?.response?.data?.detail;
+
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        const field = Array.isArray(item.loc)
+          ? item.loc.join(" -> ")
+          : "";
+
+        return `${field ? `${field}: ` : ""}${item.msg || "Invalid value"}`;
+      })
+      .join("; ");
+  }
+
+  if (typeof detail === "string") {
+    return detail;
+  }
+
+  if (detail && typeof detail === "object") {
+    return detail.msg || JSON.stringify(detail);
+  }
+
+  return fallback;
+};
+
+
+
 
   const [form, setForm] = useState({
     title: "",
@@ -78,7 +110,7 @@ const [selectedCatalogTrack, setSelectedCatalogTrack] = useState("");
     music_type: "song",
     category: "folk",
     audio_url: "",
-    automatices:" ",
+
   });
 
   const [audioFile, setAudioFile] = useState(null);
@@ -114,8 +146,8 @@ const [selectedCatalogTrack, setSelectedCatalogTrack] = useState("");
       setMusic(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(
-        err.response?.data?.detail || "Unable to load music."
-      );
+  getApiErrorMessage(err, "Unable to load music.")
+);
     } finally {
       setLoading(false);
     }
@@ -192,7 +224,7 @@ const selectCatalogTrack = (track) => {
     ...previous,
     title: track.title || "",
     artist: track.artist || "",
-    audio_url: track.audio_url || "",
+      audio_url: "",
     description: [
       track.album ? `Album: ${track.album}` : "",
       track.license_url ? `Licence: ${track.license_url}` : "",
@@ -210,92 +242,128 @@ const selectCatalogTrack = (track) => {
     ?.scrollIntoView({ behavior: "smooth", block: "start" });
 };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+const handleSubmit = async (event) => {
+  event.preventDefault();
 
-    setError("");
-    setSuccess("");
+  setError("");
+  setSuccess("");
 
-    if (!token) {
-      setError("Please log in before adding music.");
-      return;
-    }
+  if (!token) {
+    setError("Please log in before adding music.");
+    return;
+  }
 
-    if (!form.title.trim()) {
-      setError("Please enter a music title.");
-      return;
-    }
+  if (!form.language_id) {
+    setError("Please select a language.");
+    return;
+  }
 
-    if (method === "file" && !audioFile) {
-      setError("Please select an audio file.");
-      return;
-    }
+  if (method === "file" && !audioFile) {
+    setError("Please select an audio file.");
+    return;
+  }
 
-    if (method === "url" && !form.audio_url.trim()) {
-      setError("Please enter a direct audio URL.");
-      return;
-    }
+  if (method === "url" && !form.audio_url.trim()) {
+    setError("Please enter a direct audio URL.");
+    return;
+  }
 
-    setSubmitting(true);
+  const getTitleFromName = (name) => {
+    const cleanName = name
+      .split(/[\\/]/)
+      .pop()
+      .replace(/\.[^/.]+$/, "")
+      .replace(/[_-]+/g, " ")
+      .trim();
 
-    try {
-      let result;
-
-      if (method === "file") {
-        const formData = new FormData();
-
-        formData.append("title", form.title);
-        formData.append("artist", form.artist);
-        formData.append("description", form.description);
-        formData.append("language_id", form.language_id);
-        formData.append("music_type", form.music_type);
-        formData.append("category", form.category);
-        formData.append("file", audioFile);
-
-        result = await uploadMusic(formData, token);
-      } else {
-        result = await addMusicByUrl(
-          {
-            title: form.title.trim(),
-            artist: form.artist.trim(),
-            description: form.description.trim(),
-            audio_url: form.audio_url.trim(),
-            language_id: Number(form.language_id),
-            music_type: form.music_type,
-            category: form.category,
-          },
-          token
-        );
-      }
-
-      setSuccess(
-        result?.message || "Music added successfully!"
-      );
-
-      setForm({
-        title: "",
-        artist: "",
-        description: "",
-        language_id: "1",
-        music_type: "song",
-        category: "folk",
-        audio_url: "",
-      });
-
-      setAudioFile(null);
-
-      await loadMusic();
-    } catch (err) {
-      setError(
-        err.response?.data?.detail ||
-          "Unable to add music. Please try again."
-      );
-    } finally {
-      setSubmitting(false);
-    }
+    return cleanName || "Untitled Music";
   };
 
-  return (
+  setSubmitting(true);
+
+  try {
+    let result;
+
+    if (method === "file") {
+      const formData = new FormData();
+
+      formData.append("title", getTitleFromName(audioFile.name));
+      formData.append("language_id", String(form.language_id));
+      formData.append("file", audioFile);
+
+      result = await uploadMusic(formData, token);
+    } else {
+      const audioUrl = form.audio_url.trim();
+      const urlName = audioUrl.split("/").pop().split("?")[0];
+
+      result = await addMusicByUrl(
+        {
+          title: getTitleFromName(urlName),
+          audio_url: audioUrl,
+          language_id: Number(form.language_id),
+        },
+        token
+      );
+    }
+
+    setSuccess(result?.message || "Music added successfully!");
+
+   setForm((previous) => ({
+  ...previous,
+  audio_url: "",
+  language_id: previous.language_id || "1",
+}));
+    setAudioFile(null);
+    await loadMusic();
+}
+catch (err) {
+  console.error("MUSIC UPLOAD ERROR:", {
+    status: err.response?.status,
+    data: err.response?.data,
+    message: err.message,
+  });
+
+  setError(
+    getApiErrorMessage(err, "Unable to add music. Please try again.")
+  );
+} finally {
+  setSubmitting(false);
+}
+}
+const handleDeleteMusic = async (track) => {
+  if (!token) {
+    setError("Please log in to delete music.");
+    return;
+  }
+
+  const confirmed = window.confirm(
+    `Are you sure you want to delete "${track.title}"?`
+  );
+
+  if (!confirmed) return;
+
+  setDeletingId(track.id);
+  setError("");
+  setSuccess("");
+
+  try {
+    await deleteMusic(track.id, token);
+
+    setSuccess("Music deleted successfully.");
+    await loadMusic();
+  } catch (err) {
+    setError(
+      getApiErrorMessage(err, "Unable to delete music.")
+    );
+  } finally {
+    setDeletingId(null);
+  }
+};
+
+
+
+
+       return (
     <section className="music-page content-section">
       <div className="music-heading">
         <div>
@@ -435,233 +503,128 @@ const selectCatalogTrack = (track) => {
   Please follow each track's licence and attribution requirements.
 </p>
 </div>
+{/* ADD MUSIC */}
+<form className="music-upload-panel" onSubmit={handleSubmit}>
+  <div className="music-panel-heading">
+    <div>
+      <span className="section-label">CONTRIBUTE</span>
+      <h3>Add Music</h3>
+    </div>
+    <Headphones size={25} />
+  </div>
+
+  <div className="music-full-width">
+    <div className="music-method-tabs">
+      <button
+        type="button"
+        className={method === "url" ? "active" : ""}
+        onClick={() => setMethod("url")}
+      >
+        <LinkIcon size={16} />
+        Music URL
+      </button>
+
+      <button
+        type="button"
+        className={method === "file" ? "active" : ""}
+        onClick={() => setMethod("file")}
+      >
+        <Upload size={16} />
+        Upload File
+      </button>
+    </div>
+
+    {method === "url" ? (
+      <label className="music-full-width">
+        Audio URL
+        <input
+          key="music-url-input"
+          type="url"
+          name="audio_url"
+          value={form.audio_url ?? ""}
+          onChange={updateForm}
+          placeholder="https://example.com/song.mp3"
+          required
+        />
+      </label>
+    ) : (
+      <label className="music-full-width music-file-input">
+        Choose Music File
+        <input
+          key="music-file-input"
+          type="file"
+          accept=".mp3,.wav,.aac,.m4a,.ogg,audio/*"
+          onChange={(event) =>
+            setAudioFile(event.target.files?.[0] || null)
+          }
+          required
+        />
+        <small>
+          {audioFile
+            ? `Selected: ${audioFile.name}`
+            : "MP3, WAV, AAC, M4A or OGG (maximum 25 MB)."}
+        </small>
+      </label>
+    )}
+  </div>
+
+  <div className="music-form-grid music-simple-form">
+    <label>
+      Language
+      <select
+        name="language_id"
+        value={form.language_id ?? "1"}
+        onChange={updateForm}
+        required
+      >
+        {languages.map((language) => (
+          <option key={language.id} value={language.id}>
+            {language.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  </div>
+
+  {error && <p className="music-error">{error}</p>}
+  {success && <p className="music-success">{success}</p>}
+
+  <button
+    type="submit"
+    className="music-submit"
+    disabled={submitting}
+  >
+    {submitting ? "Adding Music..." : "Add to Music Library"}
+  </button>
+</form>
 
 
 
 
 
 
-  
 
-      {/* ADD MUSIC */}
-      <form className="music-upload-panel" onSubmit={handleSubmit}>
-        <div className="music-panel-heading">
-          <div>
-            <span className="section-label">CONTRIBUTE</span>
-            <h3>Add Music</h3>
-          </div>
 
-          <Headphones size={25} />
-        </div>
 
-        <div className="music-method-tabs">
-          <button
-            type="button"
-            className={method === "url" ? "active" : ""}
-            onClick={() => setMethod("url")}
-          >
-            <LinkIcon size={16} />
-            Music URL
-          </button>
 
-          <button
-            type="button"
-            className={method === "file" ? "active" : ""}
-            onClick={() => setMethod("file")}
-          >
-            <Upload size={16} />
-            Upload File
-          </button>
-        </div>
 
-        <div className="music-form-grid">
-          <label>
-            Music Title
-            <input
-              name="title"
-              value={form.title}
-              onChange={updateForm}
-              placeholder="Enter song title"
-              required
-            />
-          </label>
 
-          <label>
-            Artist
-            <input
-              name="artist"
-              value={form.artist}
-              onChange={updateForm}
-              placeholder="Artist name"
-            />
-          </label>
 
-          <label>
-            Language
-            <select
-              name="language_id"
-              value={form.language_id}
-              onChange={updateForm}
-              required
-            >
-              {languages.map((language) => (
-                <option key={language.id} value={language.id}>
-                  {language.name}
-                </option>
-              ))}
-            </select>
-          </label>
 
-          <label>
-            Category
-            <select
-              name="category"
-              value={form.category}
-              onChange={updateForm}
-            >
-              {CATEGORIES.filter((item) => item.value).map(
-                (item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                )
-              )}
-            </select>
-          </label>
 
-          <label>
-            Music Type
-            <select
-              name="music_type"
-              value={form.music_type}
-              onChange={updateForm}
-            >
-              <option value="song">Song</option>
-              <option value="background">Background Music</option>
-            </select>
-          </label>
 
-          <label>
-            Description
-            <input
-              name="description"
-              value={form.description}
-              onChange={updateForm}
-              placeholder="Short description"
-            />
-          </label>
 
-          {method === "url" ? (
-            <label className="music-full-width">
-              Direct Audio URL
-              <input
-                type="url"
-                name="audio_url"
-                value={form.audio_url}
-                onChange={updateForm}
-                placeholder="https://example.com/song.mp3"
-                required
-              />
-            </label>
-          ) : (
-            <label className="music-full-width music-file-input">
-              Select Audio File
-              <input
-                type="file"
-                accept=".mp3,.wav,.aac,.m4a,.ogg,audio/*"
-                onChange={(event) =>
-                  setAudioFile(event.target.files?.[0] || null)
-                }
-                required
-              />
-              <small>
-                {audioFile
-                  ? audioFile.name
-                  : "MP3, WAV, AAC, M4A or OGG. Maximum 25 MB."}
-              </small>
-            </label>
-          )}
-        </div>
 
-        {error && <p className="music-error">{error}</p>}
-        {success && <p className="music-success">{success}</p>}
 
-        <button
-          type="submit"
-          className="music-submit"
-          disabled={submitting}
-        >
-          {submitting ? "Adding Music..." : "Add to Music Library"}
-        </button>
-      </form>
 
-      {/* FILTERS */}
-      <div className="music-library-heading">
-        <div>
-          <span className="section-label">EXPLORE</span>
-          <h3>All Music</h3>
-        </div>
-        <span className="music-count">
-          {filteredMusic.length} Tracks
-        </span>
-      </div>
 
-      <div className="music-filters">
-        <label>
-          Search Music
-          <div className="music-search">
-            <Search size={17} />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search title or artist..."
-            />
-          </div>
-        </label>
 
-        <label>
-          Language
-          <select
-            value={selectedLanguage}
-            onChange={(event) =>
-              setSelectedLanguage(event.target.value)
-            }
-          >
-            <option value="">All Languages</option>
-            {languages.map((language) => (
-              <option key={language.id} value={language.id}>
-                {language.name}
-              </option>
-            ))}
-          </select>
-        </label>
 
-        <label>
-          Category
-          <select
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-          >
-            {CATEGORIES.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
 
-        <label>
-          Music Type
-          <select
-            value={musicType}
-            onChange={(event) => setMusicType(event.target.value)}
-          >
-            <option value="">All Music</option>
-            <option value="song">Songs</option>
-            <option value="background">Background Music</option>
-          </select>
-        </label>
-      </div>
+
+
+
+
 
       {/* MUSIC RESULTS */}
       {loading ? (
@@ -698,8 +661,18 @@ const selectCatalogTrack = (track) => {
                   preload="none"
                   src={getAudioUrl(track.audio_url)}
                 >
+
                   Your browser does not support audio playback.
                 </audio>
+                <button
+  type="button"
+  className="music-delete-button"
+  onClick={() => handleDeleteMusic(track)}
+  disabled={deletingId === track.id}
+>
+  <Trash2 size={16} />
+  {deletingId === track.id ? "Deleting..." : "Delete"}
+</button>
               </div>
             </article>
           ))}

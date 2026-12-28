@@ -2410,6 +2410,7 @@ const featuredSeries =
           }
           controls
           autoPlay
+           muted
           playsInline
           style={{
             width: "100%",
@@ -2774,11 +2775,14 @@ src={
       />
     ) : (
       <video
-        controls
-        playsInline
-        preload="metadata"
-        className="series-video-player"
-      >
+      controls
+     autoPlay
+     muted
+     playsInline
+     preload="metadata"
+     className="series-video-player"
+>
+
         <source src={selectedSeries.video_url} />
         Your browser does not support this video.
       </video>

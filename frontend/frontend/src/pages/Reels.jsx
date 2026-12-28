@@ -1,5 +1,12 @@
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
 import {
   addReelComment,
   countReelView,
@@ -11,7 +18,9 @@ import {
   toggleReelLike,
   updateReel,
   uploadReelVideo,
+  replaceReelVideo,
 } from "../services/api";
+
 import {
   Heart,
   MessageCircle,
@@ -29,9 +38,15 @@ import {
   X,
   Upload,
   Video,
+  ExternalLink,
 } from "lucide-react";
+
 import "./Reels.css";
 import { SERVER_URL } from "../config";
+
+/* -----------------------------------------
+   LANGUAGES
+----------------------------------------- */
 
 const LANGUAGES = [
   { id: 1, name: "Telugu" },
@@ -60,57 +75,318 @@ const EMPTY_DRAFT = {
 };
 
 const getErrorMessage = (error, fallback) =>
-  error?.response?.data?.detail || error?.message || fallback;
+  error?.response?.data?.detail ||
+  error?.message ||
+  fallback;
 
-const isDirectVideo = (url = "") =>
-  typeof url === "string" &&
-  /\.(mp4|webm|ogg|mov|m4v)(\?.*)?(#.*)?$/i.test(url.trim());
+/* -----------------------------------------
+   MEDIA URL RESOLVER
+----------------------------------------- */
 
 const resolveMediaUrl = (url) => {
   if (!url || typeof url !== "string") return "";
 
   const cleanUrl = url.trim();
 
-  if (/^(https?:)?\/\//i.test(cleanUrl)) return cleanUrl;
-  if (/^(blob:|data:)/i.test(cleanUrl)) return cleanUrl;
-  if (cleanUrl.startsWith("/")) return `${SERVER_URL}${cleanUrl}`;
+  if (/^(https?:)?\/\//i.test(cleanUrl)) {
+    return cleanUrl;
+  }
+
+  if (/^(blob:|data:)/i.test(cleanUrl)) {
+    return cleanUrl;
+  }
+
+  if (cleanUrl.startsWith("/")) {
+    return `${SERVER_URL}${cleanUrl}`;
+  }
+
+  if (
+    cleanUrl.startsWith("uploads/") ||
+    cleanUrl.startsWith("static/")
+  ) {
+    return `${SERVER_URL}/${cleanUrl}`;
+  }
 
   return cleanUrl;
 };
 
-function Reels({ user, token, globalLanguage = "" }) {
+/* -----------------------------------------
+   VIDEO PROVIDER DETECTION
+
+   Supported:
+   - Instagram
+   - YouTube
+   - Vimeo
+   - Dailymotion
+   - Direct MP4/video URLs
+   - Backend uploaded video paths
+----------------------------------------- */
+
+const getVideoPlayer = (url) => {
+  if (!url || typeof url !== "string") {
+    return {
+      type: "unsupported",
+      url: "",
+    };
+  }
+
+  const cleanUrl = url.trim();
+
+  // Backend relative video paths
+  if (
+    cleanUrl.startsWith("/uploads/") ||
+    cleanUrl.startsWith("uploads/")
+  ) {
+    return {
+      type: "direct",
+      url: resolveMediaUrl(cleanUrl),
+    };
+  }
+
+  // Blob and data URLs
+  if (/^(blob:|data:)/i.test(cleanUrl)) {
+    return {
+      type: "direct",
+      url: cleanUrl,
+    };
+  }
+
+  try {
+    const parsed = new URL(cleanUrl);
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname;
+
+    /* Instagram */
+
+    if (
+      host === "instagram.com" ||
+      host.endsWith(".instagram.com")
+    ) {
+      const match = path.match(
+        /^\/(reel|reels|p)\/([A-Za-z0-9_-]+)\/?/
+      );
+
+      if (!match) {
+        return {
+          type: "unsupported",
+          url: cleanUrl,
+        };
+      }
+
+      const postType =
+        match[1].toLowerCase() === "reels"
+          ? "reel"
+          : match[1].toLowerCase();
+
+      return {
+        type: "instagram",
+        url: `https://www.instagram.com/${postType}/${match[2]}/embed/`,
+      };
+    }
+
+    /* YouTube */
+
+    if (
+      host === "youtube.com" ||
+      host === "www.youtube.com" ||
+      host === "m.youtube.com" ||
+      host === "youtu.be"
+    ) {
+      let videoId = "";
+
+      if (host === "youtu.be") {
+        videoId = path.split("/").filter(Boolean)[0] || "";
+      } else if (path.startsWith("/shorts/")) {
+        videoId = path.split("/")[2] || "";
+      } else if (path.startsWith("/embed/")) {
+        videoId = path.split("/")[2] || "";
+      } else {
+        videoId = parsed.searchParams.get("v") || "";
+      }
+
+      if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+        return {
+          type: "unsupported",
+          url: cleanUrl,
+        };
+      }
+
+      return {
+        type: "youtube",
+        url: `https://www.youtube.com/embed/${videoId}?playsinline=1&rel=0`,
+      };
+    }
+
+    /* Vimeo */
+
+    if (
+      host === "vimeo.com" ||
+      host === "www.vimeo.com" ||
+      host === "player.vimeo.com"
+    ) {
+      const match = path.match(/\/(?:video\/)?(\d+)/);
+
+      if (!match) {
+        return {
+          type: "unsupported",
+          url: cleanUrl,
+        };
+      }
+
+      return {
+        type: "vimeo",
+        url: `https://player.vimeo.com/video/${match[1]}`,
+      };
+    }
+
+    /* Dailymotion */
+
+    if (
+      host === "dailymotion.com" ||
+      host === "www.dailymotion.com" ||
+      host === "dai.ly"
+    ) {
+      const match =
+        path.match(/\/video\/([A-Za-z0-9]+)/) ||
+        path.match(/^\/([A-Za-z0-9]+)/);
+
+      if (!match) {
+        return {
+          type: "unsupported",
+          url: cleanUrl,
+        };
+      }
+
+      return {
+        type: "dailymotion",
+        url: `https://www.dailymotion.com/embed/video/${match[1]}`,
+      };
+    }
+
+    /* Other HTTP/HTTPS URLs */
+
+    if (
+      parsed.protocol === "http:" ||
+      parsed.protocol === "https:"
+    ) {
+      return {
+        type: "direct",
+        url: cleanUrl,
+      };
+    }
+
+    return {
+      type: "unsupported",
+      url: cleanUrl,
+    };
+  } catch {
+    return {
+      type: "unsupported",
+      url: cleanUrl,
+    };
+  }
+};
+
+/* -----------------------------------------
+   MULTIPART FORM DATA
+----------------------------------------- */
+
+const buildReelFormData = (draft, title, languageId) => {
+  const formData = new FormData();
+
+  if (draft.file) {
+    formData.append("file", draft.file);
+  }
+
+  formData.append("title", title);
+
+  formData.append(
+    "description",
+    draft.description.trim()
+  );
+
+  formData.append(
+    "language_id",
+    languageId ? String(languageId) : "0"
+  );
+
+  formData.append(
+    "thumbnail_url",
+    draft.thumbnail_url.trim()
+  );
+
+  return formData;
+};
+
+/* -----------------------------------------
+   REELS COMPONENT
+----------------------------------------- */
+
+function Reels({
+  user,
+  token,
+  globalLanguage = "",
+}) {
   const [reels, setReels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [selectedLanguage, setSelectedLanguage] = useState("all");
+
+  const [selectedLanguage, setSelectedLanguage] =
+    useState("all");
+
   const [likedReels, setLikedReels] = useState({});
   const [comments, setComments] = useState({});
   const [commentInputs, setCommentInputs] = useState({});
   const [activeComments, setActiveComments] = useState(null);
+
   const [muted, setMuted] = useState(true);
   const [busy, setBusy] = useState({});
+
   const [modalMode, setModalMode] = useState(null);
   const [editingReel, setEditingReel] = useState(null);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
+
   const [playingReels, setPlayingReels] = useState({});
+  const [failedVideos, setFailedVideos] = useState({});
 
   const feedRef = useRef(null);
   const videoRefs = useRef(new Map());
   const viewedRef = useRef(new Set());
 
-  const effectiveLanguage = globalLanguage || selectedLanguage;
+  const effectiveLanguage =
+    globalLanguage || selectedLanguage;
 
-  const filteredReels = useMemo(
-    () =>
-      reels.filter(
-        (reel) =>
-          effectiveLanguage === "all" ||
-          Number(reel.language_id) === Number(effectiveLanguage)
-      ),
-    [reels, effectiveLanguage]
-  );
+  /* -----------------------------------------
+     FILTER REELS
+  ----------------------------------------- */
+
+  const filteredReels = useMemo(() => {
+    return reels.filter((reel) => {
+      return (
+        effectiveLanguage === "all" ||
+        Number(reel.language_id) ===
+          Number(effectiveLanguage)
+      );
+    });
+  }, [reels, effectiveLanguage]);
+
+  /* -----------------------------------------
+     BUSY STATE
+  ----------------------------------------- */
+
+  const updateBusy = (key, value) => {
+    setBusy((previous) => ({
+      ...previous,
+      [key]: value,
+    }));
+  };
+
+  /* -----------------------------------------
+     LOAD REELS
+  ----------------------------------------- */
 
   const loadReels = useCallback(async () => {
     setLoading(true);
@@ -118,6 +394,7 @@ function Reels({ user, token, globalLanguage = "" }) {
 
     try {
       const data = await getReels();
+
       const list = Array.isArray(data)
         ? data
         : data?.reels || data?.items || [];
@@ -135,9 +412,14 @@ function Reels({ user, token, globalLanguage = "" }) {
 
         return next;
       });
+
+      setFailedVideos({});
     } catch (err) {
       setError(
-        getErrorMessage(err, "Unable to load reels. Please try again.")
+        getErrorMessage(
+          err,
+          "Unable to load reels. Please try again."
+        )
       );
     } finally {
       setLoading(false);
@@ -148,9 +430,9 @@ function Reels({ user, token, globalLanguage = "" }) {
     loadReels();
   }, [loadReels]);
 
-  const updateBusy = (key, value) => {
-    setBusy((previous) => ({ ...previous, [key]: value }));
-  };
+  /* -----------------------------------------
+     COUNT VIEWS
+  ----------------------------------------- */
 
   const handleView = useCallback(async (reelId) => {
     if (viewedRef.current.has(reelId)) return;
@@ -162,7 +444,14 @@ function Reels({ user, token, globalLanguage = "" }) {
 
       setReels((previous) =>
         previous.map((item) =>
-          item.id === reelId ? { ...item, views: result.views } : item
+          item.id === reelId
+            ? {
+                ...item,
+                views:
+                  result?.views ??
+                  Number(item.views || 0) + 1,
+              }
+            : item
         )
       );
     } catch {
@@ -170,11 +459,16 @@ function Reels({ user, token, globalLanguage = "" }) {
     }
   }, []);
 
-  // Automatically play the most visible native video.
+  /* -----------------------------------------
+     AUTOMATIC DIRECT VIDEO PLAYBACK
+  ----------------------------------------- */
+
   useEffect(() => {
     const root = feedRef.current;
 
-    if (!root || filteredReels.length === 0) return undefined;
+    if (!root || filteredReels.length === 0) {
+      return undefined;
+    }
 
     const visibilityByCard = new Map();
 
@@ -183,21 +477,33 @@ function Reels({ user, token, globalLanguage = "" }) {
         entries.forEach((entry) => {
           visibilityByCard.set(
             entry.target,
-            entry.isIntersecting ? entry.intersectionRatio : 0
+            entry.isIntersecting
+              ? entry.intersectionRatio
+              : 0
           );
         });
 
-        const mostVisible = [...visibilityByCard.entries()]
-          .filter(([card, ratio]) => card.isConnected && ratio >= 0.65)
+        const mostVisible = [
+          ...visibilityByCard.entries(),
+        ]
+          .filter(
+            ([card, ratio]) =>
+              card.isConnected && ratio >= 0.65
+          )
           .sort((a, b) => b[1] - a[1])[0];
 
         if (!mostVisible) {
-          videoRefs.current.forEach((video) => video?.pause());
+          videoRefs.current.forEach((video) => {
+            video?.pause();
+          });
+
           return;
         }
 
         const selectedCard = mostVisible[0];
-        const nextId = Number(selectedCard.dataset.reelId);
+        const nextId = Number(
+          selectedCard.dataset.reelId
+        );
 
         handleView(nextId);
 
@@ -209,8 +515,21 @@ function Reels({ user, token, globalLanguage = "" }) {
 
             const playRequest = video.play();
 
-            if (playRequest?.catch) {
-              playRequest.catch(() => {});
+            if (
+              playRequest &&
+              typeof playRequest.then === "function"
+            ) {
+              playRequest.catch((playError) => {
+                if (
+                  playError?.name !== "NotAllowedError" &&
+                  playError?.name !== "AbortError"
+                ) {
+                  console.error(
+                    "Automatic playback failed:",
+                    playError
+                  );
+                }
+              });
             }
           } else {
             video.pause();
@@ -223,16 +542,23 @@ function Reels({ user, token, globalLanguage = "" }) {
       }
     );
 
-    root.querySelectorAll(".reel-card").forEach((card) => {
-      observer.observe(card);
-    });
+    root.querySelectorAll(".reel-card").forEach(
+      (card) => observer.observe(card)
+    );
 
     return () => {
       observer.disconnect();
       visibilityByCard.clear();
-      videoRefs.current.forEach((video) => video?.pause());
+
+      videoRefs.current.forEach((video) => {
+        video?.pause();
+      });
     };
   }, [filteredReels, muted, handleView]);
+
+  /* -----------------------------------------
+     LIKE / UNLIKE
+  ----------------------------------------- */
 
   const handleLike = async (reel) => {
     if (!token) {
@@ -243,7 +569,10 @@ function Reels({ user, token, globalLanguage = "" }) {
     updateBusy(`like-${reel.id}`, true);
 
     try {
-      const result = await toggleReelLike(reel.id, token);
+      const result = await toggleReelLike(
+        reel.id,
+        token
+      );
 
       setLikedReels((previous) => ({
         ...previous,
@@ -266,11 +595,17 @@ function Reels({ user, token, globalLanguage = "" }) {
         )
       );
     } catch (err) {
-      setError(getErrorMessage(err, "Unable to update like."));
+      setError(
+        getErrorMessage(err, "Unable to update like.")
+      );
     } finally {
       updateBusy(`like-${reel.id}`, false);
     }
   };
+
+  /* -----------------------------------------
+     COMMENTS
+  ----------------------------------------- */
 
   const openComments = async (reel) => {
     setActiveComments(reel);
@@ -283,12 +618,16 @@ function Reels({ user, token, globalLanguage = "" }) {
         [reel.id]: Array.isArray(data) ? data : [],
       }));
     } catch (err) {
-      setError(getErrorMessage(err, "Unable to load comments."));
+      setError(
+        getErrorMessage(err, "Unable to load comments.")
+      );
     }
   };
 
   const handleComment = async (reel) => {
-    const commentText = (commentInputs[reel.id] || "").trim();
+    const commentText = (
+      commentInputs[reel.id] || ""
+    ).trim();
 
     if (!commentText) return;
 
@@ -300,7 +639,11 @@ function Reels({ user, token, globalLanguage = "" }) {
     updateBusy(`comment-${reel.id}`, true);
 
     try {
-      await addReelComment(reel.id, commentText, token);
+      await addReelComment(
+        reel.id,
+        commentText,
+        token
+      );
 
       setCommentInputs((previous) => ({
         ...previous,
@@ -319,17 +662,28 @@ function Reels({ user, token, globalLanguage = "" }) {
           item.id === reel.id
             ? {
                 ...item,
-                comments_count: Number(item.comments_count || 0) + 1,
+                comments_count:
+                  Number(item.comments_count || 0) + 1,
               }
             : item
         )
       );
     } catch (err) {
-      setError(getErrorMessage(err, "Unable to add comment."));
+      setError(
+        getErrorMessage(err, "Unable to add comment.")
+      );
     } finally {
       updateBusy(`comment-${reel.id}`, false);
     }
   };
+
+  const closeComments = () => {
+    setActiveComments(null);
+  };
+
+  /* -----------------------------------------
+     SHARE
+  ----------------------------------------- */
 
   const handleShare = async (reel) => {
     if (!token) {
@@ -340,26 +694,38 @@ function Reels({ user, token, globalLanguage = "" }) {
     try {
       await shareReel(reel.id, token);
 
-      const shareUrl = `${window.location.origin}/?reel=${reel.id}`;
+      const shareUrl =
+        `${window.location.origin}/?reel=${reel.id}`;
 
       if (navigator.share) {
         await navigator.share({
           title: reel.title,
-          text: reel.description || "Watch this reel on Echoes Of The Net",
+          text:
+            reel.description ||
+            "Watch this reel on Echoes Of The Net",
           url: shareUrl,
         });
       } else if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareUrl);
         setNotice("Reel link copied to clipboard.");
       } else {
-        window.prompt("Copy this reel link:", shareUrl);
+        window.prompt(
+          "Copy this reel link:",
+          shareUrl
+        );
       }
     } catch (err) {
       if (err?.name !== "AbortError") {
-        setError(getErrorMessage(err, "Unable to share reel."));
+        setError(
+          getErrorMessage(err, "Unable to share reel.")
+        );
       }
     }
   };
+
+  /* -----------------------------------------
+     MANUAL PLAYBACK
+  ----------------------------------------- */
 
   const togglePlayback = (reelId) => {
     const video = videoRefs.current.get(reelId);
@@ -372,12 +738,21 @@ function Reels({ user, token, globalLanguage = "" }) {
       const playRequest = video.play();
 
       if (playRequest?.catch) {
-        playRequest.catch(() => {});
+        playRequest.catch((playError) => {
+          console.error(
+            `Failed to play reel ${reelId}:`,
+            playError
+          );
+        });
       }
     } else {
       video.pause();
     }
   };
+
+  /* -----------------------------------------
+     CREATE MODAL
+  ----------------------------------------- */
 
   const openCreateModal = () => {
     if (!token) {
@@ -386,9 +761,13 @@ function Reels({ user, token, globalLanguage = "" }) {
     }
 
     setEditingReel(null);
-    setDraft(EMPTY_DRAFT);
+    setDraft({ ...EMPTY_DRAFT });
     setModalMode("create");
   };
+
+  /* -----------------------------------------
+     EDIT MODAL
+  ----------------------------------------- */
 
   const openEditModal = (reel) => {
     setEditingReel(reel);
@@ -398,7 +777,9 @@ function Reels({ user, token, globalLanguage = "" }) {
       description: reel.description || "",
       video_url: reel.video_url || "",
       thumbnail_url: reel.thumbnail_url || "",
-      language_id: reel.language_id ? String(reel.language_id) : "",
+      language_id: reel.language_id
+        ? String(reel.language_id)
+        : "",
       file: null,
     });
 
@@ -410,8 +791,12 @@ function Reels({ user, token, globalLanguage = "" }) {
 
     setModalMode(null);
     setEditingReel(null);
-    setDraft(EMPTY_DRAFT);
+    setDraft({ ...EMPTY_DRAFT });
   };
+
+  /* -----------------------------------------
+     SAVE / CREATE / UPDATE / REPLACE
+  ----------------------------------------- */
 
   const handleSaveReel = async (event) => {
     event.preventDefault();
@@ -428,6 +813,13 @@ function Reels({ user, token, globalLanguage = "" }) {
       return;
     }
 
+    if (!draft.file && !draft.video_url.trim()) {
+      setError(
+        "Choose a video file or enter a video URL."
+      );
+      return;
+    }
+
     setSaving(true);
     setError("");
 
@@ -436,65 +828,75 @@ function Reels({ user, token, globalLanguage = "" }) {
         ? Number(draft.language_id)
         : null;
 
+      const payload = {
+        title,
+        description: draft.description.trim(),
+        video_url: draft.video_url.trim(),
+        thumbnail_url:
+          draft.thumbnail_url.trim() || null,
+        language_id: languageId,
+      };
+
       if (modalMode === "edit" && editingReel) {
-        const payload = {
-          title,
-          description: draft.description.trim(),
-          video_url: draft.video_url.trim(),
-          thumbnail_url: draft.thumbnail_url.trim() || null,
-          language_id: languageId,
-        };
+        if (draft.file) {
+          const formData = buildReelFormData(
+            draft,
+            title,
+            languageId
+          );
 
-        await updateReel(editingReel.id, payload, token);
-        setNotice("Reel updated successfully.");
+          await replaceReelVideo(
+            editingReel.id,
+            formData,
+            token
+          );
+
+          setNotice(
+            "Reel video replaced successfully."
+          );
+        } else {
+          await updateReel(
+            editingReel.id,
+            payload,
+            token
+          );
+
+          setNotice("Reel updated successfully.");
+        }
       } else if (draft.file) {
-        const formData = new FormData();
-
-        formData.append("file", draft.file);
-        formData.append("title", title);
-        formData.append("description", draft.description.trim());
-
-        if (languageId) {
-          formData.append("language_id", String(languageId));
-        }
-
-        if (draft.thumbnail_url.trim()) {
-          formData.append("thumbnail_url", draft.thumbnail_url.trim());
-        }
+        const formData = buildReelFormData(
+          draft,
+          title,
+          languageId
+        );
 
         await uploadReelVideo(formData, token);
+
         setNotice("Reel uploaded successfully.");
       } else {
-        if (!draft.video_url.trim()) {
-          setError("Choose a video file or enter a direct video URL.");
-          return;
-        }
-
-        await createReel(
-          {
-            title,
-            description: draft.description.trim(),
-            video_url: draft.video_url.trim(),
-            thumbnail_url: draft.thumbnail_url.trim() || null,
-            language_id: languageId,
-          },
-          token
-        );
+        await createReel(payload, token);
 
         setNotice("Reel created successfully.");
       }
 
       setModalMode(null);
       setEditingReel(null);
-      setDraft(EMPTY_DRAFT);
+      setDraft({ ...EMPTY_DRAFT });
+      setFailedVideos({});
 
       await loadReels();
     } catch (err) {
-      setError(getErrorMessage(err, "Unable to save reel."));
+      setError(
+        getErrorMessage(err, "Unable to save reel.")
+      );
     } finally {
       setSaving(false);
     }
   };
+
+  /* -----------------------------------------
+     DELETE REEL
+  ----------------------------------------- */
 
   const handleDeleteReel = async (reel) => {
     if (!token) {
@@ -514,31 +916,51 @@ function Reels({ user, token, globalLanguage = "" }) {
       await deleteReel(reel.id, token);
 
       setReels((previous) =>
-        previous.filter((item) => item.id !== reel.id)
+        previous.filter(
+          (item) => item.id !== reel.id
+        )
       );
 
       viewedRef.current.delete(reel.id);
+
       setNotice("Reel deleted successfully.");
     } catch (err) {
-      setError(getErrorMessage(err, "Unable to delete reel."));
+      setError(
+        getErrorMessage(err, "Unable to delete reel.")
+      );
     } finally {
       updateBusy(`delete-${reel.id}`, false);
     }
   };
 
+  /* -----------------------------------------
+     PERMISSIONS
+  ----------------------------------------- */
+
   const canManageReel = (reel) =>
     Number(reel.user_id) === Number(user?.id) ||
     String(user?.role || "").toLowerCase() === "admin";
 
-  const closeComments = () => setActiveComments(null);
+  /* -----------------------------------------
+     RENDER
+  ----------------------------------------- */
 
   return (
     <section className="reels-page">
+
+      {/* HEADER */}
+
       <div className="reels-heading">
         <div>
-          <span className="reels-eyebrow">EON SHORT CONTENT</span>
+          <span className="reels-eyebrow">
+            EON SHORT CONTENT
+          </span>
+
           <h1>Reels</h1>
-          <p>Discover stories from around the world.</p>
+
+          <p>
+            Discover stories from around the world.
+          </p>
         </div>
 
         <div className="reels-heading-actions">
@@ -550,7 +972,9 @@ function Reels({ user, token, globalLanguage = "" }) {
           >
             <RefreshCw
               size={17}
-              className={loading ? "reels-refresh-spin" : ""}
+              className={
+                loading ? "reels-refresh-spin" : ""
+              }
             />
             Refresh
           </button>
@@ -566,7 +990,12 @@ function Reels({ user, token, globalLanguage = "" }) {
         </div>
       </div>
 
-      <div className="reels-language-bar" aria-label="Filter reels by language">
+      {/* LANGUAGE FILTER */}
+
+      <div
+        className="reels-language-bar"
+        aria-label="Filter reels by language"
+      >
         <button
           type="button"
           className={`reels-language-btn ${
@@ -582,11 +1011,14 @@ function Reels({ user, token, globalLanguage = "" }) {
             type="button"
             key={language.id}
             className={`reels-language-btn ${
-              String(selectedLanguage) === String(language.id)
+              String(selectedLanguage) ===
+              String(language.id)
                 ? "selected"
                 : ""
             }`}
-            onClick={() => setSelectedLanguage(String(language.id))}
+            onClick={() =>
+              setSelectedLanguage(String(language.id))
+            }
           >
             {language.name}
           </button>
@@ -595,14 +1027,20 @@ function Reels({ user, token, globalLanguage = "" }) {
 
       {globalLanguage && (
         <p className="reels-filter-note">
-          Showing reels for your selected app language. Change the global
-          language to see another selection.
+          Showing reels for your selected app language.
+          Change the global language to see another selection.
         </p>
       )}
 
+      {/* ERROR */}
+
       {error && (
-        <div className="reels-message reels-message-error" role="alert">
+        <div
+          className="reels-message reels-message-error"
+          role="alert"
+        >
           <span>{error}</span>
+
           <button
             type="button"
             aria-label="Dismiss message"
@@ -613,9 +1051,15 @@ function Reels({ user, token, globalLanguage = "" }) {
         </div>
       )}
 
+      {/* SUCCESS */}
+
       {notice && (
-        <div className="reels-message reels-message-success" role="status">
+        <div
+          className="reels-message reels-message-success"
+          role="status"
+        >
           <span>{notice}</span>
+
           <button
             type="button"
             aria-label="Dismiss message"
@@ -626,16 +1070,25 @@ function Reels({ user, token, globalLanguage = "" }) {
         </div>
       )}
 
+      {/* LOADING / EMPTY / FEED */}
+
       {loading ? (
         <div className="reels-loading">
-          <LoaderCircle className="reels-spinner" size={35} />
+          <LoaderCircle
+            className="reels-spinner"
+            size={35}
+          />
           <p>Loading reels...</p>
         </div>
       ) : filteredReels.length === 0 ? (
         <div className="reels-empty">
           <Play size={42} />
+
           <h2>No Reels Found</h2>
-          <p>There are no reels in this language yet.</p>
+
+          <p>
+            There are no reels in this language yet.
+          </p>
 
           {token && (
             <button
@@ -650,6 +1103,7 @@ function Reels({ user, token, globalLanguage = "" }) {
         </div>
       ) : (
         <div className="reels-feed" ref={feedRef}>
+
           {filteredReels.map((reel) => {
             const isLiked = Boolean(
               typeof likedReels[reel.id] === "undefined"
@@ -658,10 +1112,20 @@ function Reels({ user, token, globalLanguage = "" }) {
             );
 
             const isOwner = canManageReel(reel);
-            const directVideo = isDirectVideo(reel.video_url);
+            const player = getVideoPlayer(reel.video_url);
 
-            const unsupportedInstagram = /instagram\.com/i.test(
-              reel.video_url || ""
+            const isDirectVideo =
+              player.type === "direct";
+
+            const isEmbed = [
+              "instagram",
+              "youtube",
+              "vimeo",
+              "dailymotion",
+            ].includes(player.type);
+
+            const videoFailed = Boolean(
+              failedVideos[reel.id]
             );
 
             return (
@@ -671,26 +1135,36 @@ function Reels({ user, token, globalLanguage = "" }) {
                 data-reel-id={reel.id}
               >
                 <div className="reel-video-area">
-                  {directVideo ? (
+
+                  {/* DIRECT VIDEO */}
+
+                  {isDirectVideo && !videoFailed ? (
                     <video
                       ref={(element) => {
                         if (element) {
-                          videoRefs.current.set(reel.id, element);
+                          videoRefs.current.set(
+                            reel.id,
+                            element
+                          );
                         } else {
-                          videoRefs.current.delete(reel.id);
+                          videoRefs.current.delete(
+                            reel.id
+                          );
                         }
                       }}
-                      src={resolveMediaUrl(reel.video_url)}
+                      src={player.url}
                       poster={
                         reel.thumbnail_url
-                          ? resolveMediaUrl(reel.thumbnail_url)
+                          ? resolveMediaUrl(
+                              reel.thumbnail_url
+                            )
                           : undefined
                       }
                       playsInline
                       loop
                       muted={muted}
-                      preload="none"
-                      onClick={() => togglePlayback(reel.id)}
+                      controls
+                      preload="metadata"
                       onPlay={() => {
                         setPlayingReels((previous) => ({
                           ...previous,
@@ -703,30 +1177,77 @@ function Reels({ user, token, globalLanguage = "" }) {
                           [reel.id]: false,
                         }));
                       }}
-                      onError={() => {
-                        setError(
-                          `Unable to play "${reel.title || "this reel"}". Check its video URL.`
+                      onError={(event) => {
+                        const video = event.currentTarget;
+
+                        console.error(
+                          "REEL VIDEO PLAYBACK ERROR",
+                          {
+                            url: video.currentSrc,
+                            errorCode: video.error?.code,
+                            errorMessage:
+                              video.error?.message,
+                            networkState:
+                              video.networkState,
+                            readyState:
+                              video.readyState,
+                          }
                         );
+
+                        setFailedVideos((previous) => ({
+                          ...previous,
+                          [reel.id]: true,
+                        }));
                       }}
-                      aria-label={reel.title || "Reel video"}
                     />
+
+                  ) : isEmbed && !videoFailed ? (
+
+                    /* INSTAGRAM / YOUTUBE / VIMEO / DAILYMOTION */
+
+                    <div className="reel-instagram-embed">
+                      <iframe
+                        key={player.url}
+                        src={player.url}
+                        title={`${player.type} video - ${
+                          reel.title || "Reel"
+                        }`}
+                        className="reel-embed-frame"
+                        allow="autoplay; encrypted-media; picture-in-picture; web-share"
+                        allowFullScreen
+                        loading="eager"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                      />
+                    </div>
+
                   ) : (
+
+                    /* UNSUPPORTED OR FAILED VIDEO */
+
                     <div className="reel-external-video">
+
                       {reel.thumbnail_url && (
                         <img
-                          src={resolveMediaUrl(reel.thumbnail_url)}
-                          alt={reel.title || "Reel thumbnail"}
+                          src={resolveMediaUrl(
+                            reel.thumbnail_url
+                          )}
+                          alt={
+                            reel.title || "Reel thumbnail"
+                          }
                         />
                       )}
 
                       <div className="reel-external-overlay">
                         <Play size={40} />
-                        <h3>{reel.title || "External Video"}</h3>
+
+                        <h3>
+                          {reel.title || "External Video"}
+                        </h3>
 
                         <p>
-                          {unsupportedInstagram
-                            ? "Instagram links cannot play directly here. Please upload an MP4 video."
-                            : "Please use a direct MP4 video URL."}
+                          {videoFailed
+                            ? "This video could not be played in the browser."
+                            : "This video URL is not supported."}
                         </p>
 
                         {reel.video_url && (
@@ -735,6 +1256,7 @@ function Reels({ user, token, globalLanguage = "" }) {
                             target="_blank"
                             rel="noopener noreferrer"
                           >
+                            <ExternalLink size={16} />
                             Open Original Video
                           </a>
                         )}
@@ -742,22 +1264,29 @@ function Reels({ user, token, globalLanguage = "" }) {
                     </div>
                   )}
 
+                  {/* VIDEO SHADE */}
+
                   <div
                     className="reel-video-shade"
                     style={{ pointerEvents: "none" }}
                   />
 
+                  {/* TOP CONTROLS */}
+
                   <div className="reel-video-top">
                     <span>EON REELS</span>
 
                     <div className="reel-video-top-actions">
+
                       {isOwner && (
                         <>
                           <button
                             type="button"
                             aria-label="Edit reel"
                             title="Edit reel"
-                            onClick={() => openEditModal(reel)}
+                            onClick={() =>
+                              openEditModal(reel)
+                            }
                           >
                             <Pencil size={17} />
                           </button>
@@ -766,8 +1295,12 @@ function Reels({ user, token, globalLanguage = "" }) {
                             type="button"
                             aria-label="Delete reel"
                             title="Delete reel"
-                            disabled={!!busy[`delete-${reel.id}`]}
-                            onClick={() => handleDeleteReel(reel)}
+                            disabled={
+                              !!busy[`delete-${reel.id}`]
+                            }
+                            onClick={() =>
+                              handleDeleteReel(reel)
+                            }
                           >
                             <Trash2 size={17} />
                           </button>
@@ -779,8 +1312,16 @@ function Reels({ user, token, globalLanguage = "" }) {
                         onClick={() =>
                           setMuted((previous) => !previous)
                         }
-                        aria-label={muted ? "Unmute videos" : "Mute videos"}
-                        title={muted ? "Unmute videos" : "Mute videos"}
+                        aria-label={
+                          muted
+                            ? "Unmute videos"
+                            : "Mute videos"
+                        }
+                        title={
+                          muted
+                            ? "Unmute videos"
+                            : "Mute videos"
+                        }
                       >
                         {muted ? (
                           <VolumeX size={19} />
@@ -791,37 +1332,68 @@ function Reels({ user, token, globalLanguage = "" }) {
                     </div>
                   </div>
 
-                  {directVideo && !playingReels[reel.id] && (
-                    <button
-                      type="button"
-                      className="reel-play-overlay"
-                      aria-label="Play reel"
-                      onClick={() => togglePlayback(reel.id)}
-                    >
-                      <Play size={30} fill="currentColor" />
-                    </button>
-                  )}
+                  {/* PLAY OVERLAY FOR DIRECT VIDEO */}
+
+                  {isDirectVideo &&
+                    !videoFailed &&
+                    !playingReels[reel.id] && (
+                      <button
+                        type="button"
+                        className="reel-play-overlay"
+                        aria-label="Play reel"
+                        onClick={() =>
+                          togglePlayback(reel.id)
+                        }
+                      >
+                        <Play
+                          size={30}
+                          fill="currentColor"
+                        />
+                      </button>
+                    )}
+
+                  {/* REEL DETAILS */}
 
                   <div className="reel-video-info">
-                    <h3>{reel.title || "Untitled Reel"}</h3>
+                    <h3>
+                      {reel.title || "Untitled Reel"}
+                    </h3>
 
-                    {reel.description && <p>{reel.description}</p>}
+                    {reel.description && (
+                      <p>{reel.description}</p>
+                    )}
 
                     <span>
-                      @{reel.username || user?.username || "creator"}
+                      @{reel.username ||
+                        user?.username ||
+                        "creator"}
                     </span>
                   </div>
 
+                  {/* REEL ACTIONS */}
+
                   <div className="reel-actions">
+
                     <button
                       type="button"
                       className={isLiked ? "liked" : ""}
                       onClick={() => handleLike(reel)}
-                      disabled={!!busy[`like-${reel.id}`]}
-                      aria-label={isLiked ? "Unlike reel" : "Like reel"}
+                      disabled={
+                        !!busy[`like-${reel.id}`]
+                      }
+                      aria-label={
+                        isLiked ? "Unlike reel" : "Like reel"
+                      }
                     >
-                      <Heart fill={isLiked ? "currentColor" : "none"} />
-                      <span>{Number(reel.likes_count || 0)}</span>
+                      <Heart
+                        fill={
+                          isLiked ? "currentColor" : "none"
+                        }
+                      />
+
+                      <span>
+                        {Number(reel.likes_count || 0)}
+                      </span>
                     </button>
 
                     <button
@@ -830,7 +1402,10 @@ function Reels({ user, token, globalLanguage = "" }) {
                       aria-label="View comments"
                     >
                       <MessageCircle />
-                      <span>{Number(reel.comments_count || 0)}</span>
+
+                      <span>
+                        {Number(reel.comments_count || 0)}
+                      </span>
                     </button>
 
                     <button
@@ -844,10 +1419,15 @@ function Reels({ user, token, globalLanguage = "" }) {
 
                     <div
                       className="reel-views"
-                      aria-label={`${Number(reel.views || 0)} views`}
+                      aria-label={`${Number(
+                        reel.views || 0
+                      )} views`}
                     >
                       <Eye />
-                      <span>{Number(reel.views || 0)}</span>
+
+                      <span>
+                        {Number(reel.views || 0)}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -857,8 +1437,15 @@ function Reels({ user, token, globalLanguage = "" }) {
         </div>
       )}
 
+      {/* -------------------------------------
+          COMMENTS MODAL
+      ------------------------------------- */}
+
       {activeComments && (
-        <div className="reel-modal-backdrop" onClick={closeComments}>
+        <div
+          className="reel-modal-backdrop"
+          onClick={closeComments}
+        >
           <section
             className="reel-comments-modal"
             role="dialog"
@@ -868,8 +1455,13 @@ function Reels({ user, token, globalLanguage = "" }) {
           >
             <header>
               <div>
-                <span className="reels-eyebrow">COMMUNITY</span>
-                <h2 id="reel-comments-title">Comments</h2>
+                <span className="reels-eyebrow">
+                  COMMUNITY
+                </span>
+
+                <h2 id="reel-comments-title">
+                  Comments
+                </h2>
               </div>
 
               <button
@@ -882,17 +1474,26 @@ function Reels({ user, token, globalLanguage = "" }) {
             </header>
 
             <div className="reel-comments-list">
-              {(comments[activeComments.id] || []).length === 0 ? (
+              {(comments[activeComments.id] || [])
+                .length === 0 ? (
                 <p className="reel-no-comments">
                   No comments yet. Be the first!
                 </p>
               ) : (
-                comments[activeComments.id].map((comment) => (
-                  <div className="reel-comment" key={comment.id}>
-                    <strong>@{comment.username || "user"}</strong>
-                    <p>{comment.comment_text}</p>
-                  </div>
-                ))
+                comments[activeComments.id].map(
+                  (comment) => (
+                    <div
+                      className="reel-comment"
+                      key={comment.id}
+                    >
+                      <strong>
+                        @{comment.username || "user"}
+                      </strong>
+
+                      <p>{comment.comment_text}</p>
+                    </div>
+                  )
+                )
               )}
             </div>
 
@@ -907,17 +1508,25 @@ function Reels({ user, token, globalLanguage = "" }) {
                 type="text"
                 maxLength={1000}
                 placeholder={
-                  token ? "Write a comment..." : "Log in to comment"
+                  token
+                    ? "Write a comment..."
+                    : "Log in to comment"
                 }
-                value={commentInputs[activeComments.id] || ""}
+                value={
+                  commentInputs[activeComments.id] || ""
+                }
                 onChange={(event) =>
                   setCommentInputs((previous) => ({
                     ...previous,
-                    [activeComments.id]: event.target.value,
+                    [activeComments.id]:
+                      event.target.value,
                   }))
                 }
                 disabled={
-                  !token || !!busy[`comment-${activeComments.id}`]
+                  !token ||
+                  !!busy[
+                    `comment-${activeComments.id}`
+                  ]
                 }
               />
 
@@ -925,8 +1534,12 @@ function Reels({ user, token, globalLanguage = "" }) {
                 type="submit"
                 disabled={
                   !token ||
-                  !String(commentInputs[activeComments.id] || "").trim() ||
-                  !!busy[`comment-${activeComments.id}`]
+                  !String(
+                    commentInputs[activeComments.id] || ""
+                  ).trim() ||
+                  !!busy[
+                    `comment-${activeComments.id}`
+                  ]
                 }
                 aria-label="Send comment"
               >
@@ -937,8 +1550,15 @@ function Reels({ user, token, globalLanguage = "" }) {
         </div>
       )}
 
+      {/* -------------------------------------
+          CREATE / EDIT MODAL
+      ------------------------------------- */}
+
       {modalMode && (
-        <div className="reel-modal-backdrop" onClick={closeEditor}>
+        <div
+          className="reel-modal-backdrop"
+          onClick={closeEditor}
+        >
           <section
             className="reel-editor-modal"
             role="dialog"
@@ -948,10 +1568,14 @@ function Reels({ user, token, globalLanguage = "" }) {
           >
             <header>
               <div>
-                <span className="reels-eyebrow">ECHOES OF THE NET</span>
+                <span className="reels-eyebrow">
+                  ECHOES OF THE NET
+                </span>
 
                 <h2 id="reel-editor-title">
-                  {modalMode === "edit" ? "Edit Reel" : "Create a Reel"}
+                  {modalMode === "edit"
+                    ? "Edit Reel"
+                    : "Create a Reel"}
                 </h2>
               </div>
 
@@ -964,9 +1588,13 @@ function Reels({ user, token, globalLanguage = "" }) {
               </button>
             </header>
 
-            <form className="reel-editor-form" onSubmit={handleSaveReel}>
+            <form
+              className="reel-editor-form"
+              onSubmit={handleSaveReel}
+            >
               <label>
                 Reel title
+
                 <input
                   value={draft.title}
                   onChange={(event) =>
@@ -983,6 +1611,7 @@ function Reels({ user, token, globalLanguage = "" }) {
 
               <label>
                 Description
+
                 <textarea
                   value={draft.description}
                   onChange={(event) =>
@@ -998,6 +1627,7 @@ function Reels({ user, token, globalLanguage = "" }) {
 
               <label>
                 Language
+
                 <select
                   value={draft.language_id}
                   onChange={(event) =>
@@ -1007,48 +1637,61 @@ function Reels({ user, token, globalLanguage = "" }) {
                     }))
                   }
                 >
-                  <option value="">Not specified</option>
+                  <option value="">
+                    Not specified
+                  </option>
 
                   {LANGUAGES.map((language) => (
-                    <option key={language.id} value={language.id}>
+                    <option
+                      key={language.id}
+                      value={language.id}
+                    >
                       {language.name}
                     </option>
                   ))}
                 </select>
               </label>
 
-              {modalMode === "create" && (
-                <label className="reel-file-picker">
-                  <span>
-                    <Upload size={18} />
-                    Choose video file (optional)
-                  </span>
+              {/* VIDEO UPLOAD */}
 
-                  <input
-                    type="file"
-                    accept="video/mp4,video/webm,video/ogg,video/quicktime,video/x-m4v"
-                    onChange={(event) =>
-                      setDraft((previous) => ({
-                        ...previous,
-                        file: event.target.files?.[0] || null,
-                      }))
-                    }
-                  />
+              <label className="reel-file-picker">
+                <span>
+                  <Upload size={18} />
 
-                  {draft.file && (
-                    <small>
-                      <Video size={14} />
-                      {draft.file.name}
-                    </small>
-                  )}
+                  {modalMode === "edit"
+                    ? "Replace video file (optional)"
+                    : "Choose video file (optional)"}
+                </span>
 
-                  <small>Maximum upload size: 500 MB.</small>
-                </label>
-              )}
+                <input
+                  type="file"
+                  accept="video/*"
+                  onChange={(event) =>
+                    setDraft((previous) => ({
+                      ...previous,
+                      file:
+                        event.target.files?.[0] || null,
+                    }))
+                  }
+                />
+
+                {draft.file && (
+                  <small>
+                    <Video size={14} />
+                    {draft.file.name}
+                  </small>
+                )}
+
+                <small>
+                  Maximum upload size: 500 MB.
+                </small>
+              </label>
+
+              {/* VIDEO URL */}
 
               <label>
                 {modalMode === "edit"
-                  ? "Video URL"
+                  ? "Video URL (leave unchanged to keep current URL)"
                   : "Video URL (when not uploading a file)"}
 
                 <input
@@ -1061,9 +1704,11 @@ function Reels({ user, token, globalLanguage = "" }) {
                     }))
                   }
                   placeholder="https://example.com/video.mp4"
-                  required={modalMode === "edit" || !draft.file}
+                  required={!draft.file}
                 />
               </label>
+
+              {/* THUMBNAIL */}
 
               <label>
                 Thumbnail URL (optional)
@@ -1080,6 +1725,8 @@ function Reels({ user, token, globalLanguage = "" }) {
                   placeholder="https://example.com/thumbnail.jpg"
                 />
               </label>
+
+              {/* FORM BUTTONS */}
 
               <div className="reel-editor-actions">
                 <button

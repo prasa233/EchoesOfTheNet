@@ -38,6 +38,16 @@ app = FastAPI(
     version="4.0.0",
     lifespan=lifespan
 )
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+
+    response.headers["Permissions-Policy"] = (
+        "camera=(), microphone=(), geolocation=(), payment=()"
+    )
+
+    return response
 # ========================================
 # PHASE 8 - SHORT VIDEO FILE STORAGE
 # ========================================
