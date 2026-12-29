@@ -1614,7 +1614,7 @@ const featuredSeries =
       </section>
     )
   ) : activePage === "Photos" ? (
-    <Photos />
+    <Photos user={user} />
   ) : activePage === "Music" ? (
     <Music token={getAuthToken()} />
   ) : activePage === "Slideshow" ? (

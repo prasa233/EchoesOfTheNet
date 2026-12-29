@@ -669,22 +669,138 @@ export const deleteShortVideo = async (videoId, token) => {
 };
 
 
-// ========================================
-// PHASE 8 - PHOTOS API
-// ========================================
 
-export const getPhotos = async (token) => {
+
+export const addPhotoFromUrl = async (imageUrl, token) => {
+  const response = await api.post(
+    "/photos/from-url",
+    { image_url: imageUrl },
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+export const generateGeminiPhoto = async (prompt, token) => {
+  const response = await api.post(
+    "/photos/generate-ai",
+    { prompt },
+    authConfig(token)
+  );
+
+  return response.data;
+};
+// Get all published photos.
+export const getPhotos = async (token = null) => {
   const response = await api.get(
     "/photos/",
+    token ? authConfig(token) : {}
+  );
+
+  return response.data;
+};
+
+// Get photos uploaded by the logged-in user.
+export const getMyPhotos = async (token) => {
+  const response = await api.get(
+    "/photos/mine",
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+// Admin: Get photos uploaded by all users.
+export const getAllPhotosAdmin = async (token) => {
+  const response = await api.get(
+    "/photos/users/all",
+    authConfig(token)
+  );
+
+  return response.data;
+};
+
+// Upload a photo
+export const uploadPhoto = async (formData, token) => {
+  const response = await api.post(
+    "/photos/upload",
+    formData,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "multipart/form-data"
+      }
+    }
+  );
+  return response.data;
+};
+
+// Update photo details
+export const updatePhoto = async (photoId, formData, token) => {
+  const response = await api.put(
+    `/photos/${photoId}`,
+    formData,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "multipart/form-data"
+      }
+    }
+  );
+  return response.data;
+};
+
+// Replace uploaded image
+export const replacePhotoImage = async (
+  photoId,
+  formData,
+  token
+) => {
+  const response = await api.put(
+    `/photos/${photoId}/image`,
+    formData,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "multipart/form-data"
+      }
+    }
+  );
+  return response.data;
+};
+
+// Admin: Publish or unpublish a photo
+export const publishPhoto = async (
+  photoId,
+  isPublished,
+  token
+) => {
+  const formData = new FormData();
+  formData.append("is_published", String(isPublished));
+
+  const response = await api.patch(
+    `/photos/${photoId}/publish`,
+    formData,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "multipart/form-data"
+      }
+    }
+  );
+  return response.data;
+};
+
+// Delete own photo or any photo as admin
+export const deletePhoto = async (photoId, token) => {
+  const response = await api.delete(
+    `/photos/${photoId}`,
     authConfig(token)
   );
   return response.data;
 };
 
-// ========================================
-// PHASE 8 - PHOTO ALBUMS API
-// ========================================
-
+// Photo albums
 export const getPhotoAlbums = async (token) => {
   const response = await api.get(
     "/photo-albums/",
@@ -692,6 +808,8 @@ export const getPhotoAlbums = async (token) => {
   );
   return response.data;
 };
+
+
 
 
 // ========================================
