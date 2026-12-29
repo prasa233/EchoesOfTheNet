@@ -29,8 +29,8 @@ from app.models import (
     Video,
 )
 from app.schemas import ReelCommentCreate, ReelCreate, ReelUpdate
-from app.storage.video_storage import BACKEND_DIR, save_video_upload
-
+from app.storage.video_storage import save_video_upload
+from app.storage.upload_paths import get_upload_dir
 
 MAX_REEL_VIDEO_SIZE = 500 * 1024 * 1024
 
@@ -71,10 +71,9 @@ def validate_reel_url(url: str):
         )
 
     return url
-
-
 def get_local_reel_file(video_url: str):
     """Return a safe local Reel file path, or None for external URLs."""
+
     if not video_url:
         return None
 
@@ -84,25 +83,26 @@ def get_local_reel_file(video_url: str):
     if not url_path.startswith("/uploads/reels/"):
         return None
 
-    reels_directory = (
-        BACKEND_DIR / "uploads" / "reels"
-    ).resolve()
+    filename = Path(url_path).name
 
-    candidate = (
-        BACKEND_DIR / url_path.lstrip("/")
-    ).resolve()
+    if not filename or filename in {".", ".."}:
+        return None
 
-    if reels_directory not in candidate.parents:
+    reels_directory = get_upload_dir("reels").resolve()
+    candidate = (reels_directory / filename).resolve()
+
+    if candidate.parent != reels_directory:
         return None
 
     return candidate
 
 
+
+
 def cleanup_uploaded_files(*uploads):
     """Remove uploaded files if a database operation fails."""
-    reels_directory = (
-        BACKEND_DIR / "uploads" / "reels"
-    ).resolve()
+
+    reels_directory = get_upload_dir("reels").resolve()
 
     for upload in uploads:
         if not upload:
@@ -121,12 +121,10 @@ def cleanup_uploaded_files(*uploads):
         filename = upload.get("filename")
 
         if filename:
-            file_path = (
-                reels_directory / filename
-            ).resolve()
+            file_path = (reels_directory / filename).resolve()
 
             if (
-                reels_directory in file_path.parents
+                file_path.parent == reels_directory
                 and file_path.is_file()
             ):
                 try:
@@ -781,12 +779,14 @@ async def normalize_reel_upload(saved_upload):
                 "Install them and add their bin directory to PATH."
             )
         )
-
+    reels_directory = get_upload_dir("reels")
     source_path = (
-        BACKEND_DIR
-        / "uploads"
-        / "reels"
-        / saved_upload["filename"]
+    reels_directory / saved_upload["filename"]
+).resolve()
+    if source_path.parent != reels_directory.resolve():
+        raise HTTPException(
+        status_code=400,
+        detail="Invalid Reel upload path."
     )
 
     if not source_path.is_file():

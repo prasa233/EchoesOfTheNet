@@ -15,13 +15,11 @@ router = APIRouter(
     tags=["Slideshows"]
 )
 
-BASE_DIR = Path(__file__).resolve().parents[2]
 
-PHOTO_DIR = BASE_DIR / "uploads" / "photos"
-MUSIC_DIR = BASE_DIR / "uploads" / "music"
-SLIDESHOW_DIR = BASE_DIR / "uploads" / "slideshows"
-
-SLIDESHOW_DIR.mkdir(parents=True, exist_ok=True)
+from app.storage.upload_paths import get_upload_dir
+PHOTO_DIR = get_upload_dir("photos")
+MUSIC_DIR = get_upload_dir("music")
+SLIDESHOW_DIR = get_upload_dir("slideshows")
 
 
 def get_local_file(url: str, folder: Path) -> Path:

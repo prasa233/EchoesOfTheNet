@@ -13,7 +13,8 @@ from app.models import (
 )
 from app.schemas import ShortVideoCreate
 from app.auth.routes import get_current_user
-from app.storage.video_storage import save_video_upload, BACKEND_DIR
+from app.storage.video_storage import save_video_upload
+from app.storage.upload_paths import get_upload_dir
 import re
 from urllib.parse import urlparse, parse_qs
 from pathlib import Path
@@ -265,14 +266,12 @@ async def upload_short_video(
         db.rollback()
 
         if saved_upload:
-            file_path = (
-                BACKEND_DIR
-                / "uploads"
-                / "short-videos"
-                / saved_upload["filename"]
-            )
+            upload_dir = get_upload_dir("short-videos").resolve()
+    file_path = (upload_dir / saved_upload["filename"]).resolve()
 
-            if file_path.exists():
+    if file_path.parent == upload_dir and file_path.is_file():
+        file_path.unlink()
+        if file_path.exists():
                 file_path.unlink()
 
         raise
@@ -326,18 +325,14 @@ def delete_short_video(
     local_file = None
     parsed_url = urlparse(video.video_url or "")
     url_path = parsed_url.path
-
     if url_path.startswith("/uploads/short-videos/"):
         filename = Path(url_path).name
-        upload_dir = (
-            BACKEND_DIR / "uploads" / "short-videos"
-        ).resolve()
+    upload_dir = get_upload_dir("short-videos").resolve()
 
-        candidate = (upload_dir / filename).resolve()
+    candidate = (upload_dir / filename).resolve()
 
-        if candidate.parent == upload_dir:
-            local_file = candidate
-
+    if candidate.parent == upload_dir and candidate.is_file():
+        local_file = candidate
     try:
         # Delete related records for this video only
         db.query(ReelLike).filter(

@@ -9,18 +9,15 @@ from uuid import uuid4
 from app.database import get_db
 from app.models import Photo, PhotoAlbum
 from app.auth.routes import get_current_user
-
+from app.storage.upload_paths import get_upload_dir
 router = APIRouter(
     prefix="/api/photos",
     tags=["Photos"]
 )
 
-BASE_DIR = Path(__file__).resolve().parents[2]
-PHOTO_DIR = BASE_DIR / "uploads" / "photos"
-PHOTO_DIR.mkdir(parents=True, exist_ok=True)
-
+PHOTO_DIR = get_upload_dir("photos")
 ALLOWED_EXTENSIONS = {
-    ".jpg", ".jpeg", ".png", ".webp"
+    ".jpg", ".jpeg", ".png", ".webp" "URL"
 }
 
 MAX_FILE_SIZE = 10 * 1024 * 1024

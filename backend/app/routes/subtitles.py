@@ -9,7 +9,7 @@ from fastapi import (
 from sqlalchemy.orm import Session
 from pathlib import Path
 from uuid import uuid4
-
+from app.storage.upload_paths import get_upload_dir
 from app.database import get_db
 from app.models import Subtitle, Language, Movie, Episode, Video
 from app.auth.routes import get_current_user
@@ -19,11 +19,7 @@ router = APIRouter(
     tags=["Subtitles"]
 )
 
-BASE_DIR = Path(__file__).resolve().parents[2]
-SUBTITLE_DIR = BASE_DIR / "uploads" / "subtitles"
-
-SUBTITLE_DIR.mkdir(parents=True, exist_ok=True)
-
+SUBTITLE_DIR = get_upload_dir("subtitles")
 ALLOWED_EXTENSIONS = {".vtt"}
 MAX_FILE_SIZE = 2 * 1024 * 1024
 @router.post("/upload")

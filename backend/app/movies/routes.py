@@ -38,12 +38,12 @@ from app.auth.routes import get_current_user, get_current_admin
 from app.storage.video_storage import (
     save_video_upload,
     delete_local_video,
-    BACKEND_DIR,
 )
 from app.services.omdb import search_movie
+from app.storage.upload_paths import get_upload_dir
 
 
-MAX_MOVIE_VIDEO_SIZE = 20 * 1024 * 1024 * 1024  # 20 GB  
+MAX_MOVIE_VIDEO_SIZE = 20 * 1024 * 1024 * 1024  # 20 GB
 MAX_EPISODE_VIDEO_SIZE = 500 * 1024 * 1024  # 500 MB
 router = APIRouter(
     prefix="/api",
@@ -172,24 +172,28 @@ async def upload_movie_video(
             "file_size": saved_upload["file_size"]
         }
 
+
     except Exception:
         db.rollback()
 
         if saved_upload:
-            file_path = (
-                BACKEND_DIR
-                / "uploads"
-                / "movies"
-                / saved_upload["filename"]
-            )
+            try:
+                upload_dir = get_upload_dir("movies").resolve()
+                file_path = (
+                    upload_dir / saved_upload["filename"]
+                ).resolve()
 
-            if file_path.exists():
-                file_path.unlink()
+                if file_path.parent == upload_dir and file_path.is_file():
+                    file_path.unlink()
+
+            except (OSError, ValueError):
+                pass
 
         raise
 
     finally:
         await file.close()
+
 
 
 @router.post("/episodes/{episode_id}/upload")
@@ -238,31 +242,33 @@ async def upload_episode_video(
             "file_size": saved_upload["file_size"]
         }
 
+
     except Exception:
         db.rollback()
 
         if saved_upload:
-            file_path = (
-                BACKEND_DIR
-                / "uploads"
-                / "episodes"
-                / saved_upload["filename"]
-            )
+            try:
+                upload_dir = get_upload_dir("episodes").resolve()
 
-            if file_path.exists():
-                file_path.unlink()
+                file_path = (
+                    upload_dir / saved_upload["filename"]
+                ).resolve()
+
+                if file_path.parent == upload_dir and file_path.is_file():
+                    file_path.unlink()
+
+            except (OSError, ValueError):
+                pass
 
         raise
 
     finally:
-        await file.close()      
+        await file.close()
 
-      
 
-   
-        
 
-    
+
+
 
 # ==========================================
 # 1. GET ALL PUBLISHED MOVIES
@@ -298,7 +304,7 @@ def get_web_series(db: Session = Depends(get_db)):
             "title": item.title,
             "description": item.description,
             "poster_url": item.poster_url,
-            
+
             "language_id": item.language_id,
             "category_id": item.category_id
         }
@@ -1281,10 +1287,10 @@ def get_web_series_seasons(
         for season_number in sorted(season_numbers)
     ]
 
-    
-        
-    
-       
+
+
+
+
 # ==========================================
 # GET EPISODES BY WEB SERIES
 # ==========================================
@@ -1599,17 +1605,20 @@ def delete_movie(
     if movie.video_url and movie.video_url.startswith(
         "/uploads/movies/"
     ):
-        upload_root = (
-            BACKEND_DIR / "uploads" / "movies"
-        ).resolve()
+           video_file_path = None
 
-        candidate = (
-            BACKEND_DIR / movie.video_url.lstrip("/")
-        ).resolve()
+    if movie.video_url and movie.video_url.startswith("/uploads/movies/"):
+        upload_root = get_upload_dir("movies").resolve()
+        filename = Path(movie.video_url).name
+
+        candidate = (upload_root / filename).resolve()
 
         try:
             candidate.relative_to(upload_root)
-            video_file_path = candidate
+
+            if candidate.is_file():
+                video_file_path = candidate
+
         except ValueError:
             video_file_path = None
 
@@ -1668,9 +1677,7 @@ def delete_movie(
 
 from uuid import uuid4
 
-
-WEB_SERIES_POSTER_DIR = BACKEND_DIR / "uploads" / "photos"
-WEB_SERIES_POSTER_DIR.mkdir(parents=True, exist_ok=True)
+WEB_SERIES_POSTER_DIR = get_upload_dir("photos")
 
 ALLOWED_POSTER_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_POSTER_SIZE = 10 * 1024 * 1024
@@ -2069,4 +2076,3 @@ def admin_delete_episode(
         db.rollback()
         raise
 
-    

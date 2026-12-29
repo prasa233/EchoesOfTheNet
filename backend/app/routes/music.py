@@ -19,17 +19,15 @@ import os
 import time
 import httpx
 from dotenv import load_dotenv
-
+from app.storage.upload_paths import get_upload_dir
 router = APIRouter(
     prefix="/api/music",
     tags=["Music"]
 )
 
 
-BASE_DIR = Path(__file__).resolve().parents[2]
-MUSIC_DIR = BASE_DIR / "uploads" / "music"
-MUSIC_DIR.mkdir(parents=True, exist_ok=True)
 
+MUSIC_DIR = get_upload_dir("music")
 
 ALLOWED_EXTENSIONS = {".mp3", ".wav", ".aac", ".m4a", ".ogg"}
 MAX_FILE_SIZE = 25 * 1024 * 1024

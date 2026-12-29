@@ -3,9 +3,9 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import HTTPException, UploadFile
+from app.storage.upload_paths import get_upload_dir
 
 
-BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 ALLOWED_VIDEO_TYPES = {
     ".mp4": "video/mp4",
@@ -89,10 +89,7 @@ async def save_video_upload(
             status_code=400,
             detail="Invalid video file content or file signature",
         )
-
-    storage_dir = BACKEND_DIR / "uploads" / category
-    storage_dir.mkdir(parents=True, exist_ok=True)
-
+    storage_dir = get_upload_dir(category).resolve()
     filename = f"{uuid4().hex}{extension}"
     file_path = storage_dir / filename
 
@@ -136,6 +133,8 @@ async def save_video_upload(
     finally:
         await upload.close()
 
+
+
 def delete_local_video(category: str, video_url: str | None) -> bool:
     """
     Delete a previously uploaded local video.
@@ -163,18 +162,18 @@ def delete_local_video(category: str, video_url: str | None) -> bool:
     if not filename or Path(filename).name != filename:
         return False
 
-    storage_dir = (BACKEND_DIR / "uploads" / category).resolve()
-    file_path = (storage_dir / filename).resolve()
-
-    if file_path.parent != storage_dir:
-        return False
-
     try:
+        storage_dir = get_upload_dir(category).resolve()
+        file_path = (storage_dir / filename).resolve()
+
+        if file_path.parent != storage_dir:
+            return False
+
         if file_path.is_file():
             file_path.unlink()
             return True
-    except OSError:
-        # Database update has already succeeded; cleanup can be retried.
+
+    except (OSError, ValueError):
         return False
 
     return False
