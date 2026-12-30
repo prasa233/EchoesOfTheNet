@@ -20,6 +20,12 @@ import time
 import httpx
 from dotenv import load_dotenv
 from app.storage.upload_paths import get_upload_dir
+import mimetypes
+
+from app.storage.supabase_storage import (
+    upload_bytes_to_supabase,
+    delete_from_supabase,
+)
 router = APIRouter(
     prefix="/api/music",
     tags=["Music"]
@@ -50,130 +56,76 @@ class MusicURLCreate(BaseModel):
     language_id: int
     music_type: str = "song"
     category: str = "other"
-
 # ========================================
-# UPLOAD MUSIC
+# DELETE MUSIC
 # ========================================
 
-@router.post("/upload")
-def upload_music(
-    title: str = Form(...),
-    artist: str = Form(""),
-    description: str = Form(""),
-    language_id: int = Form(...),
-    music_type: str = Form("song"),
-    category: str = Form("other"),
-    file: UploadFile = File(...),
+@router.delete("/{music_id}")
+def delete_music(
+    music_id: int,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
-    title = title.strip()
-    music_type = music_type.strip().lower()
-    category = category.strip().lower()
-
-    if not title:
-        raise HTTPException(
-            status_code=400,
-            detail="Music title cannot be empty"
-        )
-
-    extension = Path(file.filename or "").suffix.lower()
-
-    if extension not in ALLOWED_EXTENSIONS:
-        raise HTTPException(
-            status_code=400,
-            detail="Unsupported audio format"
-        )
-
-    if music_type not in ALLOWED_MUSIC_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail="music_type must be song or background"
-        )
-
-    if category not in ALLOWED_CATEGORIES:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid music category"
-        )
-
-    # Keep music type and category consistent.
-    if category == "background":
-        music_type = "background"
-    elif music_type == "background" and category == "other":
-        category = "background"
-
-    language_exists = db.query(Language).filter_by(
-        id=language_id
+    music = db.query(Music).filter(
+        Music.id == music_id
     ).first()
 
-    if not language_exists:
+    if not music:
         raise HTTPException(
-            status_code=400,
-            detail="Invalid language_id"
+            status_code=404,
+            detail="Music not found"
         )
 
-    filename = f"{uuid4().hex}{extension}"
-    file_path = MUSIC_DIR / filename
+    if music.user_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not allowed to delete this music"
+        )
+
+    audio_url = music.audio_url or ""
 
     try:
-        size = 0
-
-        with file_path.open("wb") as buffer:
-            while True:
-                chunk = file.file.read(1024 * 1024)
-
-                if not chunk:
-                    break
-
-                size += len(chunk)
-
-                if size > MAX_FILE_SIZE:
-                    raise HTTPException(
-                        status_code=413,
-                        detail="Audio file exceeds 25 MB"
-                    )
-
-                buffer.write(chunk)
-
-        music = Music(
-            user_id=current_user.id,
-            title=title,
-            artist=artist.strip(),
-            description=description.strip(),
-            audio_url=f"/uploads/music/{filename}",
-            language_id=language_id,
-            music_type=music_type,
-            category=category
-        )
-
-        db.add(music)
+        db.delete(music)
         db.commit()
-        db.refresh(music)
-
-        return {
-            "message": "Music uploaded successfully",
-            "music_id": music.id,
-            "title": music.title,
-            "artist": music.artist,
-            "audio_url": music.audio_url,
-            "language_id": music.language_id,
-            "music_type": music.music_type,
-            "category": music.category
-        }
 
     except Exception:
         db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to delete music"
+        )
 
-        if file_path.exists():
-            file_path.unlink()
+    # Delete old local or Supabase media after DB deletion.
+    if audio_url.startswith("/uploads/music/"):
+        filename = Path(audio_url).name
+        file_path = (MUSIC_DIR / filename).resolve()
+        music_dir = MUSIC_DIR.resolve()
 
-        raise
+        if file_path.parent == music_dir and file_path.is_file():
+            try:
+                file_path.unlink()
+            except OSError:
+                pass
 
-    finally:
-        file.file.close()
+    elif audio_url.startswith("https://"):
+        try:
+            delete_from_supabase(audio_url)
+        except Exception:
+            pass
 
+    return {
+        "message": "Music deleted successfully",
+        "music_id": music_id
+    }
 
+    
+           
+
+    
+    
+        
+            
+          
 # ========================================
 # GET MUSIC LIBRARY
 # ========================================
@@ -242,91 +194,123 @@ def get_music(
 # ADD MUSIC USING DIRECT AUDIO URL
 # ========================================
 
-@router.post("/add-url")
-def add_music_url(
-    data: MusicURLCreate,
+# ========================================
+# UPLOAD MUSIC TO SUPABASE
+# ========================================
+
+@router.post("/upload")
+def upload_music(
+    title: str = Form(...),
+    artist: str = Form(""),
+    description: str = Form(""),
+    language_id: int = Form(...),
+    music_type: str = Form("song"),
+    category: str = Form("other"),
+    file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
-    title = data.title.strip()
-    audio_url = data.audio_url.strip()
-    music_type = data.music_type.strip().lower()
-    category = data.category.strip().lower()
+    title = title.strip()
+    music_type = music_type.strip().lower()
+    category = category.strip().lower()
 
-    if not title:
-        raise HTTPException(
-            status_code=400,
-            detail="Music title cannot be empty"
-        )
-
-    parsed_url = urlparse(audio_url)
-
-    if (
-        parsed_url.scheme not in {"http", "https"}
-        or not parsed_url.netloc
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="Please provide a valid HTTP or HTTPS audio URL"
-        )
-
-    if music_type not in ALLOWED_MUSIC_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail="music_type must be song or background"
-        )
-
-    if category not in ALLOWED_CATEGORIES:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid music category"
-        )
-
-    if category == "background":
-        music_type = "background"
-    elif music_type == "background" and category == "other":
-        category = "background"
-
-    language_exists = db.query(Language).filter_by(
-        id=data.language_id
-    ).first()
-
-    if not language_exists:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid language_id"
-        )
-
-    music = Music(
-        user_id=current_user.id,
-        title=title,
-        artist=data.artist.strip(),
-        description=data.description.strip(),
-        audio_url=audio_url,
-        language_id=data.language_id,
-        music_type=music_type,
-        category=category
-    )
+    supabase_upload = None
 
     try:
+        if not title:
+            raise HTTPException(400, "Music title cannot be empty")
+
+        extension = Path(file.filename or "").suffix.lower()
+
+        if extension not in ALLOWED_EXTENSIONS:
+            raise HTTPException(400, "Unsupported audio format")
+
+        if music_type not in ALLOWED_MUSIC_TYPES:
+            raise HTTPException(400, "music_type must be song or background")
+
+        if category not in ALLOWED_CATEGORIES:
+            raise HTTPException(400, "Invalid music category")
+
+        if category == "background":
+            music_type = "background"
+        elif music_type == "background" and category == "other":
+            category = "background"
+
+        language_exists = db.query(Language).filter_by(
+            id=language_id
+        ).first()
+
+        if not language_exists:
+            raise HTTPException(400, "Invalid language_id")
+
+        audio_data = bytearray()
+
+        while True:
+            chunk = file.file.read(1024 * 1024)
+
+            if not chunk:
+                break
+
+            audio_data.extend(chunk)
+
+            if len(audio_data) > MAX_FILE_SIZE:
+                raise HTTPException(413, "Audio file exceeds 25 MB")
+
+        if not audio_data:
+            raise HTTPException(400, "Audio file is empty")
+
+        content_type, _ = mimetypes.guess_type(file.filename or "")
+
+        if not content_type:
+            content_type = "application/octet-stream"
+
+        supabase_upload = upload_bytes_to_supabase(
+            image_bytes=bytes(audio_data),
+            category="music",
+            extension=extension,
+            content_type=content_type
+        )
+
+        music = Music(
+            user_id=current_user.id,
+            title=title,
+            artist=artist.strip(),
+            description=description.strip(),
+            audio_url=supabase_upload["url"],
+            language_id=language_id,
+            music_type=music_type,
+            category=category
+        )
+
         db.add(music)
         db.commit()
         db.refresh(music)
 
         return {
-            "message": "Music URL added successfully",
+            "message": "Music uploaded successfully",
             "music_id": music.id,
             "title": music.title,
             "artist": music.artist,
             "audio_url": music.audio_url,
             "language_id": music.language_id,
             "music_type": music.music_type,
-            "category": music.category
+            "category": music.category,
+            "file_size": len(audio_data)
         }
 
     except Exception:
         db.rollback()
+
+        if supabase_upload:
+            try:
+                delete_from_supabase(supabase_upload["path"])
+            except Exception:
+                pass
+
         raise
+
+    finally:
+        file.file.close()
 
 load_dotenv()
 
