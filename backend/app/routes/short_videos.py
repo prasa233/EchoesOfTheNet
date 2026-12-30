@@ -2,7 +2,12 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
+import mimetypes
 
+from app.storage.supabase_storage import (
+    upload_bytes_to_supabase,
+    delete_from_supabase,
+)
 from app.database import get_db
 from app.models import (
     Video,
@@ -27,24 +32,51 @@ router = APIRouter(
     prefix="/api/short-videos",
     tags=["Short Videos"]
 )
+MAX_VIDEO_SIZE = 50 * 1024 * 1024  # 50 MB 
 
-MAX_VIDEO_SIZE = 100 * 1024 * 1024  # 100 MB
 
+def upload_short_video_to_supabase(saved_upload):
+    upload_dir = get_upload_dir("short-videos").resolve()
 
-def get_short_video_or_404(video_id: int, db: Session):
-    video = db.query(Video).filter(
-        Video.id == video_id,
-        Video.video_type == "short",
-        Video.is_published == True
-    ).first()
+    filename = Path(saved_upload["filename"]).name
+    local_file = (upload_dir / filename).resolve()
 
-    if not video:
+    if local_file.parent != upload_dir or not local_file.is_file():
         raise HTTPException(
-            status_code=404,
-            detail="Short video not found"
+            status_code=400,
+            detail="Uploaded video file not found"
         )
 
-    return video
+    file_size = local_file.stat().st_size
+
+    if file_size <= 0 or file_size > MAX_VIDEO_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail="Short video must be between 1 byte and 50 MB"
+        )
+
+    extension = local_file.suffix.lower()
+
+    content_type, _ = mimetypes.guess_type(local_file.name)
+
+    if not content_type:
+        content_type = "application/octet-stream"
+
+    with open(local_file, "rb") as video_file:
+        video_bytes = video_file.read()
+
+    result = upload_bytes_to_supabase(
+        image_bytes=video_bytes,
+        category="short-videos",
+        extension=extension,
+        content_type=content_type
+    )
+
+    return {
+        "video_url": result["url"],
+        "path": result["path"],
+        "file_size": file_size
+    }
 
 
 # GET ALL SHORT VIDEOS
@@ -221,6 +253,7 @@ def import_youtube_short_video(
         "youtube_channel": metadata.get("author_name"),
         "provider": "YouTube"
     }
+
 # UPLOAD SHORT VIDEO FROM PC / MOBILE
 @router.post("/upload")
 async def upload_short_video(
@@ -232,20 +265,31 @@ async def upload_short_video(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    saved_upload = None
+    local_upload = None
+    supabase_upload = None
 
     try:
-        saved_upload = await save_video_upload(
+        if not title.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Short video title cannot be empty"
+            )
+
+        local_upload = await save_video_upload(
             upload=file,
             category="short-videos",
             max_size_bytes=MAX_VIDEO_SIZE
         )
 
+        supabase_upload = upload_short_video_to_supabase(
+            local_upload
+        )
+
         video = Video(
             user_id=current_user.id,
-            title=title,
+            title=title.strip(),
             description=description,
-            video_url=saved_upload["video_url"],
+            video_url=supabase_upload["video_url"],
             thumbnail_url=thumbnail_url or None,
             language_id=language_id,
             video_type="short",
@@ -259,22 +303,39 @@ async def upload_short_video(
         return {
             "message": "Short video uploaded successfully",
             "video_id": video.id,
-            "video_url": video.video_url
+            "video_url": video.video_url,
+            "file_size": supabase_upload["file_size"]
         }
 
     except Exception:
         db.rollback()
 
-        if saved_upload:
-            upload_dir = get_upload_dir("short-videos").resolve()
-    file_path = (upload_dir / saved_upload["filename"]).resolve()
-
-    if file_path.parent == upload_dir and file_path.is_file():
-        file_path.unlink()
-        if file_path.exists():
-                file_path.unlink()
+        if supabase_upload:
+            try:
+                delete_from_supabase(supabase_upload["path"])
+            except Exception:
+                pass
 
         raise
+
+    finally:
+        if local_upload:
+            upload_dir = get_upload_dir("short-videos").resolve()
+            filename = Path(local_upload["filename"]).name
+            local_file = (upload_dir / filename).resolve()
+
+            if local_file.parent == upload_dir and local_file.is_file():
+                try:
+                    local_file.unlink()
+                except OSError:
+                    pass
+
+        await file.close()
+
+    
+            
+
+   
 
 
 # INCREMENT SHORT VIDEO VIEW
@@ -311,7 +372,6 @@ def delete_short_video(
             detail="Short video not found"
         )
 
-    # Only the owner or admin can delete
     if (
         video.user_id != current_user.id
         and current_user.role.lower() != "admin"
@@ -321,20 +381,9 @@ def delete_short_video(
             detail="You are not authorized to delete this video"
         )
 
-    # Remember local upload path before deleting database record
-    local_file = None
-    parsed_url = urlparse(video.video_url or "")
-    url_path = parsed_url.path
-    if url_path.startswith("/uploads/short-videos/"):
-        filename = Path(url_path).name
-    upload_dir = get_upload_dir("short-videos").resolve()
+    old_video_url = video.video_url
 
-    candidate = (upload_dir / filename).resolve()
-
-    if candidate.parent == upload_dir and candidate.is_file():
-        local_file = candidate
     try:
-        # Delete related records for this video only
         db.query(ReelLike).filter(
             ReelLike.video_id == video_id
         ).delete(synchronize_session=False)
@@ -347,7 +396,6 @@ def delete_short_video(
             ReelShare.video_id == video_id
         ).delete(synchronize_session=False)
 
-        # Delete the Short Video database record
         db.delete(video)
         db.commit()
 
@@ -358,14 +406,31 @@ def delete_short_video(
             detail="Unable to delete short video"
         )
 
-    # Delete the physical upload after successful database deletion
-    if local_file and local_file.is_file():
-        try:
-            local_file.unlink()
-        except OSError:
-            pass
+    # Delete stored media after successful database deletion.
+    if old_video_url:
+        parsed_url = urlparse(old_video_url)
+
+        if parsed_url.path.startswith("/uploads/short-videos/"):
+            filename = Path(parsed_url.path).name
+            upload_dir = get_upload_dir("short-videos").resolve()
+            local_file = (upload_dir / filename).resolve()
+
+            if local_file.parent == upload_dir and local_file.is_file():
+                try:
+                    local_file.unlink()
+                except OSError:
+                    pass
+        else:
+            try:
+                delete_from_supabase(old_video_url)
+            except Exception:
+                pass
 
     return {
         "message": "Short video deleted successfully",
         "video_id": video_id
     }
+
+   
+       
+   
