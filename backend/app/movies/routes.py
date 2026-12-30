@@ -1,4 +1,4 @@
-﻿from typing import Optional
+from typing import Optional
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
@@ -313,12 +313,12 @@ async def upload_episode_video(
         await file.close()
 
 
-           
-        
-            
-                
 
-   
+
+
+
+
+
 
 
 
@@ -1893,52 +1893,86 @@ async def admin_upload_web_series_poster(
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_admin),
 ):
-    item = db.query(WebSeries).filter(WebSeries.id == series_id).first()
-
-    if not item:
-        raise HTTPException(status_code=404, detail="Web Series not found")
-
-    extension = Path(file.filename or "").suffix.lower()
-
-    if extension not in ALLOWED_POSTER_EXTENSIONS:
-        raise HTTPException(
-            status_code=400,
-            detail="Only JPG, JPEG, PNG and WebP images are allowed",
-        )
-
-    filename = f"{uuid4().hex}{extension}"
-    file_path = WEB_SERIES_POSTER_DIR / filename
+    supabase_upload = None
 
     try:
-        size = 0
+        item = db.query(WebSeries).filter(
+            WebSeries.id == series_id
+        ).first()
 
-        with file_path.open("wb") as destination:
-            while True:
-                chunk = await file.read(1024 * 1024)
-
-                if not chunk:
-                    break
-
-                size += len(chunk)
-
-                if size > MAX_POSTER_SIZE:
-                    raise HTTPException(
-                        status_code=413,
-                        detail="Poster image exceeds 10 MB",
-                    )
-
-                destination.write(chunk)
-
-        if size == 0:
+        if not item:
             raise HTTPException(
-                status_code=400,
-                detail="Poster image is empty",
+                status_code=404,
+                detail="Web Series not found"
             )
 
-        item.poster_url = f"/uploads/photos/{filename}"
+        extension = Path(file.filename or "").suffix.lower()
+
+        allowed_types = {
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+            ".webp": "image/webp",
+        }
+
+        if extension not in allowed_types:
+            raise HTTPException(
+                status_code=400,
+                detail="Only JPG, JPEG, PNG and WebP images are allowed"
+            )
+
+        content_type = allowed_types[extension]
+
+        uploaded_content_type = (file.content_type or "").lower().strip()
+
+        if uploaded_content_type and uploaded_content_type != content_type:
+            raise HTTPException(
+                status_code=400,
+                detail="Image content type does not match its extension"
+            )
+
+        file_bytes = await file.read(MAX_POSTER_SIZE + 1)
+
+        if not file_bytes:
+            raise HTTPException(
+                status_code=400,
+                detail="Poster image is empty"
+            )
+
+        if len(file_bytes) > MAX_POSTER_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail="Poster image exceeds 10 MB"
+            )
+
+        # Upload poster to Supabase Storage.
+        supabase_upload = upload_bytes_to_supabase(
+            image_bytes=file_bytes,
+            category="photos",
+            extension=extension,
+            content_type=content_type
+        )
+
+        old_poster_url = item.poster_url
+
+        item.poster_url = supabase_upload["url"]
 
         db.commit()
         db.refresh(item)
+
+        # Remove the old poster only after successful database commit.
+        if old_poster_url and old_poster_url != item.poster_url:
+            try:
+                if old_poster_url.startswith(("http://", "https://")):
+                    delete_from_supabase(old_poster_url)
+                else:
+                    old_filename = Path(old_poster_url).name
+                    old_file = WEB_SERIES_POSTER_DIR / old_filename
+
+                    if old_file.is_file():
+                        old_file.unlink()
+            except Exception as cleanup_error:
+                print("Old poster cleanup failed:", cleanup_error)
 
         return {
             "message": "Web Series poster uploaded successfully",
@@ -1949,13 +1983,19 @@ async def admin_upload_web_series_poster(
     except Exception:
         db.rollback()
 
-        if file_path.exists():
-            file_path.unlink()
+        # Clean up the new upload if the database operation fails.
+        if supabase_upload:
+            delete_from_supabase(supabase_upload["path"])
 
         raise
 
     finally:
         await file.close()
+
+
+
+
+
 
 # ==========================================
 # PHASE 11.2 - ADMIN EPISODE MANAGEMENT
