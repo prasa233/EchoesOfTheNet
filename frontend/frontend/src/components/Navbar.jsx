@@ -40,7 +40,6 @@ export default function Navbar({
     { name: "Web Series", icon: Tv, color: "#8b5cf6" },
     { name: "Reels", icon: Clapperboard, color: "#a855f7" },
     { name: "Short Videos", icon: Video, color: "#38bdf8" },
-    { name: "Slideshow", icon: Images, color: "#f59e0b" },
     { name: "Photos", icon: Images, color: "#ec4899" },
     { name: "Music", icon: Music2, color: "#14b8a6" },
     { name: "My List", icon: Bookmark, color: "#22c55e" },

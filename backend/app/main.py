@@ -18,7 +18,6 @@ from app.routes.short_videos import router as short_videos_router
 from app.routes.music import router as music_router
 from app.routes.photos import router as photos_router
 from app.routes.photo_albums import router as photo_albums_router
-from app.routes.slideshow import router as slideshow_router
 from app.routes.languages import router as languages_router
 from app.routes.subtitles import router as subtitles_router
 from app.routes.admin import router as admin_router
@@ -90,7 +89,6 @@ MEDIA_CATEGORIES = (
     "music",
     "photos",
     "subtitles",
-    "slideshows",
 )
 
 for category in MEDIA_CATEGORIES:
@@ -135,7 +133,6 @@ app.include_router(short_videos_router)
 app.include_router(music_router)
 app.include_router(photos_router)
 app.include_router(photo_albums_router)
-app.include_router(slideshow_router)
 app.include_router(languages_router)
 app.include_router(subtitles_router)
 app.include_router(admin_router)

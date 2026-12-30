@@ -892,41 +892,7 @@ export const deleteMusic = async (musicId, token) => {
   return response.data;
 };
 
-// ========================================
-// PHASE 8 - CREATE PHOTO SLIDESHOW
-// ========================================
 
-export const createSlideshow = async (
-  photoIds,
-  musicId,
-  title,
-  secondsPerPhoto,
-  token
-) => {
-  const params = new URLSearchParams();
-
-  photoIds.forEach((id) => {
-    params.append("photo_ids", id);
-  });
-
-  params.append("music_id", musicId);
-  params.append("title", title);
-  params.append("seconds_per_photo", secondsPerPhoto);
-
-  const response = await api.post(
-    `/slideshows/create?${params.toString()}`,
-    photoIds,
-    {
-      ...authConfig(token),
-      headers: {
-        ...authConfig(token).headers,
-        "Content-Type": "application/json",
-      },
-    }
-  );
-
-  return response.data;
-};
  // ==============================
 // LANGUAGES API - PHASE 9
 // ==============================

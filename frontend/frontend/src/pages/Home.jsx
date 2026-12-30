@@ -52,8 +52,7 @@ import {
 
 import "./Home.css";
 import Notifications from "./Notifications";
-import ShortVideos from "./ShortVideos";
-import Slideshow from "./Slideshow";
+import ShortVideos from "./ShortVideos"; 
 import AdminDashboard from "./AdminDashboard";
 import Photos from "./Photos";
 import Music from "./Music";
@@ -1617,8 +1616,7 @@ const featuredSeries =
     <Photos user={user} />
   ) : activePage === "Music" ? (
     <Music token={getAuthToken()} />
-  ) : activePage === "Slideshow" ? (
-    <Slideshow />
+  
   ) : activePage === "Short Videos" ? (
     <ShortVideos
       user={user}

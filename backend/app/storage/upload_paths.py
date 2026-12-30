@@ -33,7 +33,7 @@ UPLOAD_CATEGORIES = {
     "music",
     "photos",
     "subtitles",
-    "slideshows",
+   
 }
 
 
