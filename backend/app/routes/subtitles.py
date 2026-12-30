@@ -1,3 +1,4 @@
+
 from fastapi import (
     APIRouter,
     Depends,
@@ -8,22 +9,26 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 from pathlib import Path
-from uuid import uuid4
-from app.storage.upload_paths import get_upload_dir
+
 from app.database import get_db
 from app.models import Subtitle, Language, Movie, Episode, Video
 from app.auth.routes import get_current_user
+from app.storage.supabase_storage import (
+    upload_to_supabase,
+    delete_from_supabase
+)
 
 router = APIRouter(
     prefix="/api/subtitles",
     tags=["Subtitles"]
 )
 
-SUBTITLE_DIR = get_upload_dir("subtitles")
 ALLOWED_EXTENSIONS = {".vtt"}
 MAX_FILE_SIZE = 2 * 1024 * 1024
+
+
 @router.post("/upload")
-def upload_subtitle(
+async def upload_subtitle(
     content_type: str = Form(...),
     content_id: int = Form(...),
     language_id: int = Form(...),
@@ -43,12 +48,10 @@ def upload_subtitle(
         content = db.query(Movie).filter(
             Movie.id == content_id
         ).first()
-
     elif content_type == "episode":
         content = db.query(Episode).filter(
             Episode.id == content_id
         ).first()
-
     else:
         content = db.query(Video).filter(
             Video.id == content_id
@@ -72,40 +75,54 @@ def upload_subtitle(
 
     extension = Path(file.filename or "").suffix.lower()
 
-    if extension != ".vtt":
+    if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
             detail="Only VTT subtitle files are supported"
         )
 
-    filename = f"{uuid4().hex}.vtt"
-    file_path = SUBTITLE_DIR / filename
+    subtitle_upload = None
 
     try:
-        size = 0
+        # Read and enforce the existing 2 MB limit.
+        file_bytes = await file.read(MAX_FILE_SIZE + 1)
 
-        with file_path.open("wb") as buffer:
-            while True:
-                chunk = file.file.read(64 * 1024)
+        if not file_bytes:
+            raise HTTPException(
+                status_code=400,
+                detail="Subtitle file is empty"
+            )
 
-                if not chunk:
-                    break
+        if len(file_bytes) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail="Subtitle file exceeds 2 MB"
+            )
 
-                size += len(chunk)
+        # Basic WebVTT file validation.
+        if not file_bytes.startswith(b"WEBVTT"):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid WebVTT subtitle file"
+            )
 
-                if size > MAX_FILE_SIZE:
-                    raise HTTPException(
-                        status_code=413,
-                        detail="Subtitle file exceeds 2 MB"
-                    )
+        # Upload to Supabase Storage.
+        from app.storage.supabase_storage import (
+            upload_bytes_to_supabase
+        )
 
-                buffer.write(chunk)
+        subtitle_upload = upload_bytes_to_supabase(
+            image_bytes=file_bytes,
+            category="subtitles",
+            extension=".vtt",
+            content_type="text/vtt"
+        )
 
         subtitle = Subtitle(
             content_type=content_type,
             content_id=content_id,
             language_id=language_id,
-            subtitle_url=f"/uploads/subtitles/{filename}",
+            subtitle_url=subtitle_upload["url"],
             format="vtt"
         )
 
@@ -125,10 +142,17 @@ def upload_subtitle(
     except Exception:
         db.rollback()
 
-        if file_path.exists():
-            file_path.unlink()
+        if subtitle_upload:
+            delete_from_supabase(
+                subtitle_upload["path"]
+            )
 
         raise
+
+    finally:
+        await file.close()
+
+
 @router.get("/")
 def get_subtitles(
     content_type: str,
