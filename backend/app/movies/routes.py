@@ -41,10 +41,18 @@ from app.storage.video_storage import (
 )
 from app.services.omdb import search_movie
 from app.storage.upload_paths import get_upload_dir
+from app.storage.supabase_storage import (
+    upload_bytes_to_supabase,
+    delete_from_supabase,
+)
+from app.storage.video_storage import (
+    ALLOWED_VIDEO_TYPES,
+    validate_video_signature,
+)
 
 
 MAX_MOVIE_VIDEO_SIZE = 20 * 1024 * 1024 * 1024  # 20 GB
-MAX_EPISODE_VIDEO_SIZE = 500 * 1024 * 1024  # 500 MB
+MAX_EPISODE_VIDEO_SIZE = 50 * 1024 * 1024  # Supabase Free: 50 MB
 router = APIRouter(
     prefix="/api",
     tags=["OTT Content"]
@@ -216,55 +224,101 @@ async def upload_episode_video(
                 detail="Episode not found"
             )
 
-        saved_upload = await save_video_upload(
-            upload=file,
+        extension = Path(file.filename or "").suffix.lower()
+
+        if extension not in ALLOWED_VIDEO_TYPES:
+            raise HTTPException(
+                status_code=400,
+                detail="Only MP4, WebM and MOV videos are allowed"
+            )
+
+        expected_content_type = ALLOWED_VIDEO_TYPES[extension]
+        actual_content_type = (file.content_type or "").lower().strip()
+
+        if actual_content_type != expected_content_type:
+            raise HTTPException(
+                status_code=400,
+                detail="Video file type does not match its extension"
+            )
+
+        video_bytes = await file.read(
+            MAX_EPISODE_VIDEO_SIZE + 1
+        )
+
+        if not video_bytes:
+            raise HTTPException(
+                status_code=400,
+                detail="Uploaded video file is empty"
+            )
+
+        if len(video_bytes) > MAX_EPISODE_VIDEO_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail="Episode video exceeds the Supabase 50 MB limit"
+            )
+
+        if not validate_video_signature(
+            extension,
+            video_bytes[:32]
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid video file content or signature"
+            )
+
+        saved_upload = upload_bytes_to_supabase(
+            image_bytes=video_bytes,
             category="episodes",
-            max_size_bytes=MAX_EPISODE_VIDEO_SIZE
+            extension=extension,
+            content_type=expected_content_type
         )
 
         old_episode_video_url = episode.video_url
-        episode.video_url = saved_upload["video_url"]
+
+        episode.video_url = saved_upload["url"]
 
         db.commit()
         db.refresh(episode)
 
+        # Remove old storage object after successful database update.
         if (
             old_episode_video_url
             and old_episode_video_url != episode.video_url
         ):
-            delete_local_video("episodes", old_episode_video_url)
+            if old_episode_video_url.startswith("/uploads/episodes/"):
+                delete_local_video(
+                    "episodes",
+                    old_episode_video_url
+                )
+            else:
+                delete_from_supabase(old_episode_video_url)
 
         return {
             "message": "Episode video uploaded successfully",
             "episode_id": episode.id,
             "title": episode.title,
             "video_url": episode.video_url,
-            "file_size": saved_upload["file_size"]
+            "file_size": len(video_bytes)
         }
-
 
     except Exception:
         db.rollback()
 
         if saved_upload:
-            try:
-                upload_dir = get_upload_dir("episodes").resolve()
-
-                file_path = (
-                    upload_dir / saved_upload["filename"]
-                ).resolve()
-
-                if file_path.parent == upload_dir and file_path.is_file():
-                    file_path.unlink()
-
-            except (OSError, ValueError):
-                pass
+            delete_from_supabase(saved_upload["path"])
 
         raise
 
     finally:
         await file.close()
 
+
+           
+        
+            
+                
+
+   
 
 
 
