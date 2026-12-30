@@ -32,7 +32,11 @@ from app.schemas import ReelCommentCreate, ReelCreate, ReelUpdate
 from app.storage.video_storage import save_video_upload
 from app.storage.upload_paths import get_upload_dir
 
-MAX_REEL_VIDEO_SIZE = 500 * 1024 * 1024
+from app.storage.supabase_storage import (
+    upload_bytes_to_supabase,
+    delete_from_supabase,
+)
+MAX_REEL_VIDEO_SIZE = 50 * 1024 * 1024
 
 router = APIRouter(prefix="/api/reels", tags=["Reels"])
 
@@ -99,8 +103,9 @@ def get_local_reel_file(video_url: str):
 
 
 
+
 def cleanup_uploaded_files(*uploads):
-    """Remove uploaded files if a database operation fails."""
+    """Clean up temporary local files and failed Supabase uploads."""
 
     reels_directory = get_upload_dir("reels").resolve()
 
@@ -108,6 +113,15 @@ def cleanup_uploaded_files(*uploads):
         if not upload:
             continue
 
+        # Remove uploaded Supabase object if present.
+        storage_path = upload.get("path")
+        if storage_path:
+            try:
+                delete_from_supabase(storage_path)
+            except Exception:
+                pass
+
+        # Remove local temporary video.
         video_path = get_local_reel_file(
             upload.get("video_url", "")
         )
@@ -123,14 +137,59 @@ def cleanup_uploaded_files(*uploads):
         if filename:
             file_path = (reels_directory / filename).resolve()
 
-            if (
-                file_path.parent == reels_directory
-                and file_path.is_file()
-            ):
+            if file_path.parent == reels_directory and file_path.is_file():
                 try:
                     file_path.unlink()
                 except OSError:
                     pass
+
+
+def upload_normalized_reel_to_supabase(normalized_upload):
+    """Upload an FFmpeg-normalized local MP4 to Supabase."""
+
+    reels_directory = get_upload_dir("reels").resolve()
+
+    file_path = (
+        reels_directory / normalized_upload["filename"]
+    ).resolve()
+
+    if file_path.parent != reels_directory or not file_path.is_file():
+        raise HTTPException(
+            status_code=500,
+            detail="Normalized Reel video was not found."
+        )
+
+    file_size = file_path.stat().st_size
+
+    if file_size == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Normalized Reel video is empty."
+        )
+
+    if file_size > MAX_REEL_VIDEO_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail="Converted Reel video exceeds the Supabase 50 MB limit. Use a smaller video."
+        )
+
+    video_bytes = file_path.read_bytes()
+
+    result = upload_bytes_to_supabase(
+        image_bytes=video_bytes,
+        category="reels",
+        extension=".mp4",
+        content_type="video/mp4"
+    )
+
+    return {
+        "video_url": result["url"],
+        "path": result["path"],
+        "file_size": len(video_bytes)
+    }
+
+        
+            
 
 
 # ---------------------------------------------------------
@@ -222,8 +281,9 @@ async def upload_reel_video(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    saved_upload = None
     original_upload = None
+    normalized_upload = None
+    saved_upload = None
 
     if language_id is not None and language_id <= 0:
         language_id = None
@@ -246,8 +306,12 @@ async def upload_reel_video(
             max_size_bytes=MAX_REEL_VIDEO_SIZE
         )
 
-        saved_upload = await normalize_reel_upload(
+        normalized_upload = await normalize_reel_upload(
             original_upload
+        )
+
+        saved_upload = upload_normalized_reel_to_supabase(
+            normalized_upload
         )
 
         reel = Video(
@@ -265,6 +329,11 @@ async def upload_reel_video(
         db.commit()
         db.refresh(reel)
 
+        cleanup_uploaded_files(
+            normalized_upload,
+            original_upload
+        )
+
         return {
             "message": "Reel video uploaded successfully",
             "reel_id": reel.id,
@@ -278,11 +347,21 @@ async def upload_reel_video(
 
         cleanup_uploaded_files(
             saved_upload,
+            normalized_upload,
             original_upload
         )
 
         raise
 
+    finally:
+        await file.close()
+
+
+
+       
+       
+
+    
 
 # ---------------------------------------------------------
 # REPLACE AN EXISTING REEL VIDEO
@@ -299,36 +378,38 @@ async def replace_reel_video(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    reel = get_reel_or_404(video_id, db)
-
-    if (
-        reel.user_id != current_user.id
-        and current_user.role != "admin"
-    ):
-        raise HTTPException(
-            status_code=403,
-            detail="You can only delete your own reels"
-        )
-
-    if not title.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="Reel title cannot be empty"
-        )
-
-    if language_id is not None and language_id <= 0:
-        language_id = None
-
-    if thumbnail_url and thumbnail_url.strip().lower() in {
-        "", "string", "null", "none"
-    }:
-        thumbnail_url = None
-
-    old_video_url = reel.video_url
     original_upload = None
     normalized_upload = None
+    saved_upload = None
 
     try:
+        reel = get_reel_or_404(video_id, db)
+
+        if (
+            reel.user_id != current_user.id
+            and current_user.role != "admin"
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="You can only update your own reels"
+            )
+
+        if not title.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Reel title cannot be empty"
+            )
+
+        if language_id is not None and language_id <= 0:
+            language_id = None
+
+        if thumbnail_url and thumbnail_url.strip().lower() in {
+            "", "string", "null", "none"
+        }:
+            thumbnail_url = None
+
+        old_video_url = reel.video_url
+
         original_upload = await save_video_upload(
             upload=file,
             category="reels",
@@ -339,9 +420,13 @@ async def replace_reel_video(
             original_upload
         )
 
+        saved_upload = upload_normalized_reel_to_supabase(
+            normalized_upload
+        )
+
         reel.title = title.strip()
         reel.description = description.strip()
-        reel.video_url = normalized_upload["video_url"]
+        reel.video_url = saved_upload["video_url"]
         reel.language_id = language_id
         reel.thumbnail_url = thumbnail_url
 
@@ -352,34 +437,46 @@ async def replace_reel_video(
         db.rollback()
 
         cleanup_uploaded_files(
+            saved_upload,
             normalized_upload,
             original_upload
         )
 
         raise
 
-    # Delete old local file only after the database commit succeeds.
-    old_file = get_local_reel_file(old_video_url)
-    new_file = get_local_reel_file(reel.video_url)
+    finally:
+        await file.close()
 
-    if (
-        old_file
-        and old_file != new_file
-        and old_file.is_file()
-    ):
+    # Delete old video only after successful database commit.
+    old_file = get_local_reel_file(old_video_url)
+
+    if old_file and old_file.is_file():
         try:
             old_file.unlink()
         except OSError:
             pass
+    elif old_video_url:
+        try:
+            delete_from_supabase(old_video_url)
+        except Exception:
+            pass
+
+    # Remove temporary local files.
+    cleanup_uploaded_files(
+        normalized_upload,
+        original_upload
+    )
 
     return {
         "message": "Reel video replaced successfully",
         "reel_id": reel.id,
         "title": reel.title,
         "video_url": reel.video_url,
-        "file_size": normalized_upload["file_size"]
+        "file_size": saved_upload["file_size"]
     }
 
+
+   
 
 # ---------------------------------------------------------
 # LIKE / UNLIKE REEL
@@ -517,6 +614,7 @@ def delete_reel(
     db.delete(reel)
     db.commit()
 
+    # Delete old video after successful database deletion.
     old_file = get_local_reel_file(old_video_url)
 
     if old_file and old_file.is_file():
@@ -524,11 +622,19 @@ def delete_reel(
             old_file.unlink()
         except OSError:
             pass
+    elif old_video_url:
+        try:
+            delete_from_supabase(old_video_url)
+        except Exception:
+            pass
 
     return {
         "message": "Reel deleted successfully",
         "reel_id": video_id
     }
+
+
+
 
 
 # ---------------------------------------------------------
