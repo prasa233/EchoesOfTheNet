@@ -109,13 +109,16 @@ function getVideoSource(url = "") {
     // Continue checking direct video URLs.
   }
 
-  // Direct video URL
-  if (
-    /^https?:\/\//i.test(value) &&
-    /\.(mp4|webm|mov)(\?.*)?$/i.test(value)
-  ) {
-    return { type: "video", url: value };
-  }
+ // Direct video URL (including Supabase Storage URLs)
+if (
+  /^https?:\/\//i.test(value) &&
+  (
+    /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(value) ||
+    value.includes("/storage/v1/object/public/")
+  )
+) {
+  return { type: "video", url: value };
+}
 
   // Local uploaded video
   if (value.startsWith("/uploads/")) {

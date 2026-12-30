@@ -150,10 +150,17 @@ function AdminWebSeries({ onBack, onManageEpisodes }) {
     }
   };
 
-  const imageUrl = (url) => {
-    if (!url) return "";
-    return url.startsWith("http") ? url : `${SERVER_URL}${url}`;
-  };
+   const imageUrl = (url) => {
+  if (!url) return "";
+
+  const cleanUrl = url.trim();
+
+  if (/^(https?:)?\/\//i.test(cleanUrl)) {
+    return cleanUrl;
+  }
+
+  return `${SERVER_URL}${cleanUrl.startsWith("/") ? "" : "/"}${cleanUrl}`;
+};
 
   if (!token) {
     return <div className="admin-series-page">Please login again.</div>;
