@@ -47,3 +47,4 @@ tzdata==2026.6
 tzlocal==5.4.5
 urllib3==2.8.1
 uvicorn==0.56.0
+supabase>=2.0.0

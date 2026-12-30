@@ -24,7 +24,10 @@ from app.database import get_db
 from app.models import Photo, PhotoAlbum
 from app.auth.routes import get_current_user, get_current_admin
 from app.storage.upload_paths import get_upload_dir
-
+from app.storage.supabase_storage import (
+    upload_bytes_to_supabase,
+    delete_from_supabase,
+)
 
 router = APIRouter(
     prefix="/api/photos",
@@ -192,94 +195,101 @@ def save_photo_upload(file):
             detail="Only JPG, JPEG, PNG and WEBP images are allowed."
         )
 
-    PHOTO_DIR.mkdir(parents=True, exist_ok=True)
-
-    filename = f"{uuid4().hex}{extension}"
-    file_path = PHOTO_DIR / filename
-
     total_size = 0
+    chunks = []
 
     try:
-        with file_path.open("wb") as buffer:
+        header = file.file.read(12)
 
-            header = file.file.read(12)
+        if not header:
+            raise HTTPException(
+                status_code=400,
+                detail="The uploaded image is empty."
+            )
 
-            if not header:
+        if extension in {".jpg", ".jpeg"}:
+            valid = header.startswith(b"\xff\xd8\xff")
+            content_type = "image/jpeg"
+
+        elif extension == ".png":
+            valid = header.startswith(b"\x89PNG\r\n\x1a\n")
+            content_type = "image/png"
+
+        else:
+            valid = (
+                header.startswith(b"RIFF")
+                and header[8:12] == b"WEBP"
+            )
+            content_type = "image/webp"
+
+        if not valid:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid image file or extension mismatch."
+            )
+
+        chunks.append(header)
+        total_size += len(header)
+
+        while True:
+            chunk = file.file.read(1024 * 1024)
+
+            if not chunk:
+                break
+
+            total_size += len(chunk)
+
+            if total_size > MAX_FILE_SIZE:
                 raise HTTPException(
-                    status_code=400,
-                    detail="The uploaded image is empty."
+                    status_code=413,
+                    detail="Image exceeds the 10 MB limit."
                 )
 
-            valid_image = False
+            chunks.append(chunk)
 
-            if extension in {".jpg", ".jpeg"}:
-                valid_image = header.startswith(b"\xff\xd8\xff")
+        image_bytes = b"".join(chunks)
 
-            elif extension == ".png":
-                valid_image = header.startswith(
-                    b"\x89PNG\r\n\x1a\n"
-                )
+        result = upload_bytes_to_supabase(
+            image_bytes=image_bytes,
+            category="photos",
+            extension=extension,
+            content_type=content_type
+        )
 
-            elif extension == ".webp":
-                valid_image = (
-                    header.startswith(b"RIFF")
-                    and header[8:12] == b"WEBP"
-                )
-
-            if not valid_image:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Invalid image file or extension mismatch."
-                )
-
-            total_size += len(header)
-            buffer.write(header)
-
-            while True:
-                chunk = file.file.read(1024 * 1024)
-
-                if not chunk:
-                    break
-
-                total_size += len(chunk)
-
-                if total_size > MAX_FILE_SIZE:
-                    raise HTTPException(
-                        status_code=413,
-                        detail="Image exceeds the 10 MB limit."
-                    )
-
-                buffer.write(chunk)
-
-        return filename, file_path
-
-    except Exception:
-        if file_path.exists():
-            file_path.unlink()
-        raise
+        return result["url"], result["path"]
 
     finally:
         file.file.close()
+
+    
+                
+           
+            
+
+                
 
 
 # ========================================
 # SAVE GEMINI GENERATED IMAGE
 # ========================================
 
+
 def save_generated_image(image_bytes, mime_type):
     extension_map = {
-        "image/png": ".png",
-        "image/jpeg": ".jpg",
-        "image/webp": ".webp",
+        "image/png": (".png", "image/png"),
+        "image/jpeg": (".jpg", "image/jpeg"),
+        "image/webp": (".webp", "image/webp"),
     }
 
-    extension = extension_map.get(mime_type)
+    image_format = extension_map.get(mime_type)
 
-    if not extension:
+    if not image_format:
         raise HTTPException(
             status_code=502,
             detail="Gemini returned an unsupported image format."
         )
+
+    extension, content_type = image_format
 
     if not image_bytes or len(image_bytes) > MAX_FILE_SIZE:
         raise HTTPException(
@@ -287,42 +297,31 @@ def save_generated_image(image_bytes, mime_type):
             detail="Generated image is empty or exceeds 10 MB."
         )
 
-    if extension == ".png" and not image_bytes.startswith(
-        b"\x89PNG\r\n\x1a\n"
-    ):
-        raise HTTPException(
-            status_code=502,
-            detail="Invalid PNG image returned by Gemini."
+    if extension == ".png":
+        valid = image_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+    elif extension == ".jpg":
+        valid = image_bytes.startswith(b"\xff\xd8\xff")
+    else:
+        valid = (
+            image_bytes.startswith(b"RIFF")
+            and image_bytes[8:12] == b"WEBP"
         )
 
-    if extension == ".jpg" and not image_bytes.startswith(b"\xff\xd8\xff"):
+    if not valid:
         raise HTTPException(
             status_code=502,
-            detail="Invalid JPEG image returned by Gemini."
+            detail="Invalid image data returned by Cloudflare."
         )
 
-    if extension == ".webp" and not (
-        image_bytes.startswith(b"RIFF")
-        and image_bytes[8:12] == b"WEBP"
-    ):
-        raise HTTPException(
-            status_code=502,
-            detail="Invalid WEBP image returned by Gemini."
-        )
+    result = upload_bytes_to_supabase(
+        image_bytes=image_bytes,
+        category="photos",
+        extension=extension,
+        content_type=content_type
+    )
 
-    PHOTO_DIR.mkdir(parents=True, exist_ok=True)
+    return result["url"], result["path"]
 
-    filename = f"{uuid4().hex}{extension}"
-    file_path = PHOTO_DIR / filename
-
-    try:
-        file_path.write_bytes(image_bytes)
-        return filename, file_path
-
-    except Exception:
-        if file_path.exists():
-            file_path.unlink()
-        raise
 
 
 # ========================================
@@ -408,14 +407,14 @@ def upload_photo(
 ):
     validate_album(album_id, current_user, db)
 
-    filename, file_path = save_photo_upload(file)
+    image_url, storage_path = save_photo_upload(file)
 
     try:
         photo = Photo(
             user_id=current_user.id,
             title=(title or "Photo").strip() or "Photo",
             description=(description or "").strip(),
-            image_url=f"/uploads/photos/{filename}",
+            image_url=image_url,
             album_id=album_id,
         )
 
@@ -430,12 +429,11 @@ def upload_photo(
 
     except Exception:
         db.rollback()
-
-        if file_path.exists():
-            file_path.unlink()
-
+        delete_from_supabase(storage_path)
         raise
 
+
+    
 
 # ========================================
 # ADD PHOTO FROM WEBSITE URL
@@ -573,11 +571,10 @@ def generate_cloudflare_photo(
                 status_code=502,
                 detail="Cloudflare returned invalid image data."
             )
-
-        filename, file_path = save_generated_image(
-            image_bytes,
-            "image/jpeg"
-        )
+        image_url, storage_path = save_generated_image(
+    image_bytes,
+    "image/jpeg"
+    )
 
     except HTTPException:
         raise
@@ -629,7 +626,7 @@ def generate_cloudflare_photo(
             user_id=current_user.id,
             title="AI Generated Photo",
             description=prompt,
-            image_url=f"/uploads/photos/{filename}",
+            image_url=image_url,
             album_id=None,
         )
 
@@ -644,10 +641,7 @@ def generate_cloudflare_photo(
 
     except Exception:
         db.rollback()
-
-        if file_path.exists():
-            file_path.unlink()
-
+        delete_from_supabase(storage_path)
         raise
 
           
@@ -732,31 +726,30 @@ def replace_photo_image(
 
     check_photo_access(photo, current_user)
 
-    filename, file_path = save_photo_upload(file)
-
+    new_image_url, new_storage_path = save_photo_upload(file)
     old_image_url = photo.image_url
 
     try:
-        photo.image_url = f"/uploads/photos/{filename}"
+        photo.image_url = new_image_url
 
         db.commit()
         db.refresh(photo)
 
     except Exception:
         db.rollback()
-
-        if file_path.exists():
-            file_path.unlink()
-
+        delete_from_supabase(new_storage_path)
         raise
 
-    delete_local_photo_file(old_image_url)
+    delete_from_supabase(old_image_url)
 
     return {
         "message": "Photo image replaced successfully.",
         "photo": photo_response(photo)
     }
 
+
+       
+        
 
 # ========================================
 # ADMIN - PUBLISH / UNPUBLISH
@@ -825,9 +818,11 @@ def delete_photo(
     except Exception:
         db.rollback()
         raise
-
-    delete_local_photo_file(old_image_url)
-
+        if old_image_url and old_image_url.startswith("/uploads/photos/"):
+            delete_local_photo_file(old_image_url)
+    else:
+        delete_from_supabase(old_image_url)
+    
     return {
         "message": "Photo deleted successfully.",
         "photo_id": photo_id
