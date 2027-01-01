@@ -162,6 +162,7 @@ function MovieCard({
   movie,
   onMoreInfo,
   onAddToList,
+  onPlay,
   isSaved,
   canWatchlist = true
 }) {
@@ -218,6 +219,18 @@ function MovieCard({
         </div>
 
         <p>{movie.genre || "EON Original"}</p>
+
+        {movie.video_url && onPlay && (
+          <button
+            type="button"
+            className="movie-card-play-button"
+            onClick={() => onPlay(movie)}
+            aria-label={`Play ${movie.title || "movie"}`}
+          >
+            <Play size={16} fill="currentColor" />
+            <span>Watch Now</span>
+          </button>
+        )}
 
         {canWatchlist && (
           <button
@@ -1896,6 +1909,7 @@ const featuredSeries =
                       onMoreInfo={handleMoreInfo}
                       onAddToList={handleAddToList}
                       isSaved={isMovieSaved(movie.id)}
+                      onPlay={handlePlay}
                     />
                   ))}
                 </div>
@@ -1931,6 +1945,7 @@ const featuredSeries =
                       onMoreInfo={handleMoreInfo}
                       onAddToList={handleAddToList}
                       isSaved={isMovieSaved(movie.id)}
+                      onPlay={handlePlay}
                     />
                   ))}
                 </div>
@@ -1999,6 +2014,7 @@ const featuredSeries =
                         onMoreInfo={handleMoreInfo}
                         onAddToList={handleAddToList}
                         isSaved={isMovieSaved(movie.id)}
+                      onPlay={handlePlay}
                       />
 
                       <div className="recommendation-reason">
@@ -2134,6 +2150,7 @@ const featuredSeries =
                       onMoreInfo={handleMoreInfo}
                       onAddToList={handleAddToList}
                       isSaved={isMovieSaved(movie.id)}
+                      onPlay={handlePlay}
                     />
                   ))}
                 </div>
