@@ -579,3 +579,22 @@
   }
 }
 
+/* Real cinematic login background image */
+.auth-page {
+  background-image:
+    linear-gradient(
+      rgba(3, 4, 16, 0.28),
+      rgba(3, 4, 16, 0.48)
+    ),
+    url("/images/login-cinematic.png") !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+}
+
+@media (max-width: 768px) {
+  .auth-page {
+    background-attachment: scroll;
+  }
+}
+
