@@ -47,7 +47,8 @@ import {
   getEpisodeDetails,
   saveEpisodeProgress,
   getEpisodeProgress,
-    getSubtitles
+    getSubtitles,
+    trackWebsitePageView
 } from "../services/api";
 
 import "./Home.css";
