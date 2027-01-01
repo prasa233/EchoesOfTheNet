@@ -849,3 +849,28 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+
+/* Registered visitor account table */
+.admin-dashboard .admin-visitor-note {
+  margin: -5px 0 14px;
+  color: #a6a6b8;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.admin-dashboard .admin-analytics-table-wrap {
+  max-width: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: #48485e #141421;
+}
+.admin-dashboard .admin-analytics-table {
+  min-width: 820px;
+}
+.admin-dashboard .admin-analytics-table td:nth-child(2) {
+  overflow-wrap: anywhere;
+  color: #ffb1c0;
+}
+.admin-dashboard .admin-analytics-table td:first-child {
+  color: #fff;
+  font-weight: 700;
+}
