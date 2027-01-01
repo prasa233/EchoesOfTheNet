@@ -4,6 +4,7 @@ import axios from "axios";
 import "./App.css";
 import Home from "./pages/Home";
 import { API_BASE_URL } from "./config";
+import { trackWebsitePageView } from "./services/api";
 
 const API = `${API_BASE_URL}/auth`;
 
@@ -46,6 +47,22 @@ function App() {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("error");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let visitorId = localStorage.getItem("eon_analytics_visitor_id");
+    if (!visitorId) {
+      visitorId = crypto.randomUUID();
+      localStorage.setItem("eon_analytics_visitor_id", visitorId);
+    }
+    trackWebsitePageView({
+      visitor_id: visitorId,
+      page_name: "app",
+      page_path: window.location.pathname,
+      is_authenticated: Boolean(token)
+    }).catch((error) => {
+      console.warn("Website analytics tracking failed:", error.message);
+    });
+  }, []);
 
   // ========================================
   // ERROR HANDLING
