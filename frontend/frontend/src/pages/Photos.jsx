@@ -13,7 +13,8 @@ import {
   Link as LinkIcon,
   Sparkles,
   Image as ImageIcon,
-  User
+  User,
+  LibraryBig
 } from "lucide-react";
 
 import {
@@ -25,7 +26,8 @@ import {
   generateGeminiPhoto,
   replacePhotoImage,
   publishPhoto,
-  deletePhoto
+  deletePhoto,
+  importFreeLibraryPhotos
 } from "../services/api";
 
 import { SERVER_URL } from "../config";
@@ -57,6 +59,8 @@ export default function Photos({ user }) {
   const [uploadFile, setUploadFile] = useState(null);
   const [imageUrl, setImageUrl] = useState("");
   const [aiPrompt, setAiPrompt] = useState("");
+  const [libraryQuery, setLibraryQuery] = useState("");
+  const [libraryImporting, setLibraryImporting] = useState(false);
 
   const [replacementPhotoId, setReplacementPhotoId] = useState(null);
 
@@ -311,6 +315,29 @@ export default function Photos({ user }) {
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Import and immediately publish free-to-reuse Wikimedia images.
+  const handleImportFreeLibrary = async (event) => {
+    event.preventDefault();
+    clearMessages();
+    const query = libraryQuery.trim();
+    if (query.length < 2) {
+      setError("Enter at least 2 characters to search the free image library.");
+      return;
+    }
+    setLibraryImporting(true);
+    try {
+      const result = await importFreeLibraryPhotos(query, token, 4);
+      setSuccess(result.message || "Free images imported and published.");
+      setLibraryQuery("");
+      await loadPhotos();
+    } catch (err) {
+      console.error("Free image library import error:", err);
+      setError(getErrorMessage(err, "Unable to import free images."));
+    } finally {
+      setLibraryImporting(false);
     }
   };
 
@@ -592,6 +619,43 @@ export default function Photos({ user }) {
               >
                 <LinkIcon size={16} />
                 {saving ? "Please wait..." : "Add from URL"}
+              </button>
+            </form>
+          </div>
+
+          {/* Free image library */}
+          <div className="photos-create-card photos-library-card">
+            <div className="photos-create-card-icon">
+              <LibraryBig size={22} />
+            </div>
+            <h4>Free Image Library</h4>
+            <p>
+              Find public-domain and CC0 images and automatically add them
+              to Photos as published images.
+            </p>
+            <form onSubmit={handleImportFreeLibrary}>
+              <label className="photos-field-label" htmlFor="photo-library-query">
+                Search images
+              </label>
+              <input
+                id="photo-library-query"
+                className="photos-text-input"
+                type="search"
+                value={libraryQuery}
+                onChange={(event) => setLibraryQuery(event.target.value)}
+                placeholder="Example: Lord Ganesha, nature, festivals"
+                maxLength={100}
+              />
+              <span className="photos-file-hint">
+                Imports up to 4 images per search. Only CC0/public-domain files are accepted.
+              </span>
+              <button
+                className="photos-primary-button"
+                type="submit"
+                disabled={saving || libraryImporting || libraryQuery.trim().length < 2}
+              >
+                <LibraryBig size={16} />
+                {libraryImporting ? "Importing..." : "Search & Auto Publish"}
               </button>
             </form>
           </div>
