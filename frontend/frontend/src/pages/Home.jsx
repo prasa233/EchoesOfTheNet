@@ -334,7 +334,8 @@ const [globalLanguage, setGlobalLanguage] = useState("");
       page_name: pageName,
       page_path: window.location.pathname,
       movie_id: selectedMovie?.id || null,
-      is_authenticated: Boolean(user?.id)
+      is_authenticated: Boolean(user?.id),
+      user_id: user?.id || null
     }).catch((error) => {
       console.warn("Website analytics tracking failed:", error.message);
     });
