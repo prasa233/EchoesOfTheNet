@@ -26,7 +26,8 @@ import {
   getMovieFilters,
   createMovie,
   deleteMovie,
-  getWebsiteAnalytics
+  getWebsiteAnalytics,
+  getWebsiteVisitors
 } from "../services/api";
 
 import "./AdminDashboard.css";
@@ -41,6 +42,9 @@ function AdminDashboard() {
   const [analyticsDays, setAnalyticsDays] = useState(30);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState("");
+  const [visitorAccounts, setVisitorAccounts] = useState([]);
+  const [visitorAccountsLoading, setVisitorAccountsLoading] = useState(false);
+  const [visitorAccountsError, setVisitorAccountsError] = useState("");
 
   const [movieId, setMovieId] = useState("");
   const [episodeId, setEpisodeId] = useState("");
@@ -86,6 +90,20 @@ const [newMovie, setNewMovie] = useState({
 const [movieCreating, setMovieCreating] = useState(false);
 const [movieCreateMessage, setMovieCreateMessage] = useState("");
 const [movieCreateError, setMovieCreateError] = useState("");
+  const loadVisitorAccounts = async (days = analyticsDays) => {
+    setVisitorAccountsLoading(true);
+    setVisitorAccountsError("");
+    try {
+      const token = getToken();
+      if (!token) throw new Error("Please login again.");
+      const data = await getWebsiteVisitors(days, token);
+      setVisitorAccounts(data.users || []);
+    } catch (err) {
+      setVisitorAccountsError(err.response?.data?.detail || err.message || "Unable to load visitor accounts.");
+    } finally {
+      setVisitorAccountsLoading(false);
+    }
+  };
   const loadAnalytics = async (days = analyticsDays) => {
     setAnalyticsLoading(true);
     setAnalyticsError("");
@@ -154,6 +172,7 @@ const [movieCreateError, setMovieCreateError] = useState("");
    useEffect(() => {
     loadDashboard();
     loadAnalytics(30);
+    loadVisitorAccounts(30);
     loadSyncSettings();
     loadMovieFilters();
   }, []);
@@ -618,7 +637,7 @@ if (!validateFile(file, maxSize)) return;
           <div className="admin-welcome" style={{ justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
             <p>Visitor tracking begins after this update is deployed. Unique visitors are counted by anonymous browser ID.</p>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <select value={analyticsDays} onChange={(event) => { const days = Number(event.target.value); setAnalyticsDays(days); loadAnalytics(days); }} aria-label="Analytics date range">
+              <select value={analyticsDays} onChange={(event) => { const days = Number(event.target.value); setAnalyticsDays(days); loadAnalytics(days); loadVisitorAccounts(days); }} aria-label="Analytics date range">
                 <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option><option value={365}>Last 365 days</option>
               </select>
               <button type="button" className="admin-refresh-btn" onClick={() => loadAnalytics()} disabled={analyticsLoading}><RefreshCw size={16} /> {analyticsLoading ? "Loading..." : "Refresh"}</button>
@@ -635,6 +654,25 @@ if (!validateFile(file, maxSize)) return;
             ].map(([title, value]) => (
               <div className="admin-stat-card" key={title}><div className="admin-stat-icon"><Activity size={23} /></div><div><p>{title}</p><h2>{value ?? (analyticsLoading ? "…" : 0)}</h2></div></div>
             ))}
+          </div>
+          <h3 className="admin-section-title">Registered Users Who Visited</h3>
+          <p className="admin-visitor-note">Account details are shown only for registered users whose browser has sent a tracked visit during the selected period. Guest visitors are not identified by name or email.</p>
+          {visitorAccountsError && <div className="admin-error">{visitorAccountsError}</div>}
+          <div className="admin-analytics-table-wrap">
+            <table className="admin-analytics-table">
+              <thead><tr><th>User Name</th><th>Email Address</th><th>Role</th><th>Last Visit</th><th>Page Views</th><th>Home</th><th>Movies</th></tr></thead>
+              <tbody>
+                {visitorAccounts.map((visitor) => (
+                  <tr key={visitor.user_id}>
+                    <td>{visitor.username}</td><td>{visitor.email}</td><td>{visitor.role}</td>
+                    <td>{visitor.last_visit ? new Date(visitor.last_visit).toLocaleString() : "—"}</td>
+                    <td>{visitor.page_views}</td><td>{visitor.home_views}</td><td>{visitor.movies_views}</td>
+                  </tr>
+                ))}
+                {!visitorAccountsLoading && visitorAccounts.length === 0 && <tr><td colSpan={7}>No registered visitors tracked in this period yet.</td></tr>}
+                {visitorAccountsLoading && <tr><td colSpan={7}>Loading registered visitors...</td></tr>}
+              </tbody>
+            </table>
           </div>
           <h3 className="admin-section-title">Daily Visitor Report</h3>
           <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", minWidth: 520 }}>
