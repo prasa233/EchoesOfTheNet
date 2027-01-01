@@ -21,6 +21,7 @@ from app.routes.photo_albums import router as photo_albums_router
 from app.routes.languages import router as languages_router
 from app.routes.subtitles import router as subtitles_router
 from app.routes.admin import router as admin_router
+from app.routes.analytics import router as analytics_router
 
 from app.services.movie_scheduler import (
     start_movie_scheduler,
@@ -136,6 +137,7 @@ app.include_router(photo_albums_router)
 app.include_router(languages_router)
 app.include_router(subtitles_router)
 app.include_router(admin_router)
+app.include_router(analytics_router)
 
 
 # ========================================
