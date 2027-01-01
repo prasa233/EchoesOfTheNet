@@ -266,3 +266,51 @@ def website_analytics_overview(
             for row in daily_rows
         ],
     }
+
+
+@router.get("/analytics/visitors")
+def website_analytics_visitors(
+    days: int = Query(default=30, ge=1, le=365),
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db)
+):
+    ensure_analytics_table(db)
+    rows = db.execute(
+        text("""
+            SELECT
+                u.id AS user_id,
+                u.username,
+                u.email,
+                u.role,
+                u.created_at AS registered_at,
+                MAX(p.created_at) AS last_visit,
+                COUNT(p.id) AS page_views,
+                COUNT(*) FILTER (WHERE p.page_name = 'home') AS home_views,
+                COUNT(*) FILTER (WHERE p.page_name = 'movies') AS movies_views
+            FROM users u
+            INNER JOIN website_page_views p ON p.user_id = u.id
+            WHERE p.created_at >= NOW() - (:days * INTERVAL '1 day')
+            GROUP BY u.id, u.username, u.email, u.role, u.created_at
+            ORDER BY MAX(p.created_at) DESC
+            LIMIT 500
+        """),
+        {"days": days},
+    ).mappings().all()
+
+    return {
+        "period_days": days,
+        "users": [
+            {
+                "user_id": row["user_id"],
+                "username": row["username"],
+                "email": row["email"],
+                "role": row["role"],
+                "registered_at": row["registered_at"].isoformat() if row["registered_at"] else None,
+                "last_visit": row["last_visit"].isoformat() if row["last_visit"] else None,
+                "page_views": int(row["page_views"] or 0),
+                "home_views": int(row["home_views"] or 0),
+                "movies_views": int(row["movies_views"] or 0),
+            }
+            for row in rows
+        ],
+    }
