@@ -27,7 +27,8 @@ import {
   createMovie,
   deleteMovie,
   getWebsiteAnalytics,
-  getWebsiteVisitors
+  getWebsiteVisitors,
+  getAdminUsersOverview
 } from "../services/api";
 
 import "./AdminDashboard.css";
@@ -45,6 +46,9 @@ function AdminDashboard() {
   const [visitorAccounts, setVisitorAccounts] = useState([]);
   const [visitorAccountsLoading, setVisitorAccountsLoading] = useState(false);
   const [visitorAccountsError, setVisitorAccountsError] = useState("");
+  const [platformUsers, setPlatformUsers] = useState(null);
+  const [platformUsersLoading, setPlatformUsersLoading] = useState(false);
+  const [platformUsersError, setPlatformUsersError] = useState("");
 
   const [movieId, setMovieId] = useState("");
   const [episodeId, setEpisodeId] = useState("");
@@ -90,6 +94,20 @@ const [newMovie, setNewMovie] = useState({
 const [movieCreating, setMovieCreating] = useState(false);
 const [movieCreateMessage, setMovieCreateMessage] = useState("");
 const [movieCreateError, setMovieCreateError] = useState("");
+  const loadPlatformUsers = async () => {
+    setPlatformUsersLoading(true);
+    setPlatformUsersError("");
+    try {
+      const token = localStorage.getItem("access_token") || localStorage.getItem("token");
+      if (!token) throw new Error("Please login again.");
+      const data = await getAdminUsersOverview(token);
+      setPlatformUsers(data);
+    } catch (err) {
+      setPlatformUsersError(err.response?.data?.detail || err.message || "Unable to load platform users.");
+    } finally {
+      setPlatformUsersLoading(false);
+    }
+  };
   const loadVisitorAccounts = async (days = analyticsDays) => {
     setVisitorAccountsLoading(true);
     setVisitorAccountsError("");
@@ -171,6 +189,7 @@ const [movieCreateError, setMovieCreateError] = useState("");
   
    useEffect(() => {
     loadDashboard();
+    loadPlatformUsers();
     loadAnalytics(30);
     loadVisitorAccounts(30);
     loadSyncSettings();
@@ -616,6 +635,23 @@ if (!validateFile(file, maxSize)) return;
 
           <h2 className="admin-section-title">Platform Statistics</h2>
 
+          <div className="admin-platform-user-summary">
+            <div className="admin-platform-user-heading"><div><h3>Platform User Accounts</h3><p>Registered accounts and account activation status</p></div><button type="button" className="admin-refresh-btn" onClick={loadPlatformUsers} disabled={platformUsersLoading}><RefreshCw size={15} /> {platformUsersLoading ? "Loading..." : "Refresh Users"}</button></div>
+            {platformUsersError && <div className="admin-error">{platformUsersError}</div>}
+            <div className="admin-platform-user-cards">
+              <div className="admin-platform-user-card"><span>Total Registered Users</span><strong>{platformUsers?.total_users ?? (platformUsersLoading ? "…" : dashboard?.statistics?.total_users ?? 0)}</strong></div>
+              <div className="admin-platform-user-card"><span>Active Accounts</span><strong>{platformUsers?.active_users ?? (platformUsersLoading ? "…" : dashboard?.statistics?.active_users ?? 0)}</strong></div>
+              <div className="admin-platform-user-card"><span>Inactive Accounts</span><strong>{platformUsers?.inactive_users ?? (platformUsersLoading ? "…" : 0)}</strong></div>
+            </div>
+            <div className="admin-analytics-table-wrap">
+              <table className="admin-analytics-table admin-platform-users-table">
+                <thead><tr><th>User Name</th><th>Email Address</th><th>Role</th><th>Account Status</th><th>Registered</th></tr></thead>
+                <tbody>{(platformUsers?.users || []).map((account) => <tr key={account.id}><td>{account.username}</td><td>{account.email}</td><td>{account.role}</td><td><span className={account.is_active ? "admin-account-status is-active" : "admin-account-status is-inactive"}>{account.is_active ? "Active" : "Inactive"}</span></td><td>{account.registered_at ? new Date(account.registered_at).toLocaleDateString() : "—"}</td></tr>)}
+                  {!platformUsersLoading && (platformUsers?.users || []).length === 0 && <tr><td colSpan={5}>No registered accounts found.</td></tr>}
+                  {platformUsersLoading && <tr><td colSpan={5}>Loading registered accounts...</td></tr>}</tbody>
+              </table>
+            </div>
+          </div>
           <div className="admin-stats-grid">
             {cards.map((card) => {
               const Icon = card.icon;
