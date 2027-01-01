@@ -15,6 +15,7 @@ class PageViewRequest(BaseModel):
     page_path: str = Field(min_length=1, max_length=255)
     movie_id: int | None = Field(default=None, gt=0)
     is_authenticated: bool = False
+    user_id: int | None = Field(default=None, gt=0)
 
 
 def ensure_analytics_table(db: Session):
@@ -28,6 +29,10 @@ def ensure_analytics_table(db: Session):
             is_authenticated BOOLEAN NOT NULL DEFAULT FALSE,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+    """))
+    db.execute(text("""
+        ALTER TABLE website_page_views
+        ADD COLUMN IF NOT EXISTS user_id INTEGER NULL
     """))
     db.execute(text("""
         CREATE INDEX IF NOT EXISTS ix_website_page_views_created_at
@@ -53,9 +58,9 @@ def track_page_view(payload: PageViewRequest, db: Session = Depends(get_db)):
     db.execute(
         text("""
             INSERT INTO website_page_views
-                (visitor_id, page_name, page_path, movie_id, is_authenticated)
+                (visitor_id, page_name, page_path, movie_id, is_authenticated, user_id)
             VALUES
-                (:visitor_id, :page_name, :page_path, :movie_id, :is_authenticated)
+                (:visitor_id, :page_name, :page_path, :movie_id, :is_authenticated, :user_id)
         """),
         {
             "visitor_id": payload.visitor_id,
@@ -63,6 +68,7 @@ def track_page_view(payload: PageViewRequest, db: Session = Depends(get_db)):
             "page_path": payload.page_path[:255],
             "movie_id": payload.movie_id,
             "is_authenticated": payload.is_authenticated,
+            "user_id": payload.user_id,
         },
     )
     db.commit()
