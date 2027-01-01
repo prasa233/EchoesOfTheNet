@@ -25,7 +25,8 @@ import {
   runMovieSync,
   getMovieFilters,
   createMovie,
-  deleteMovie
+  deleteMovie,
+  getWebsiteAnalytics
 } from "../services/api";
 
 import "./AdminDashboard.css";
@@ -36,6 +37,10 @@ function AdminDashboard() {
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [analytics, setAnalytics] = useState(null);
+  const [analyticsDays, setAnalyticsDays] = useState(30);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState("");
 
   const [movieId, setMovieId] = useState("");
   const [episodeId, setEpisodeId] = useState("");
@@ -81,6 +86,20 @@ const [newMovie, setNewMovie] = useState({
 const [movieCreating, setMovieCreating] = useState(false);
 const [movieCreateMessage, setMovieCreateMessage] = useState("");
 const [movieCreateError, setMovieCreateError] = useState("");
+  const loadAnalytics = async (days = analyticsDays) => {
+    setAnalyticsLoading(true);
+    setAnalyticsError("");
+    try {
+      const token = localStorage.getItem("access_token") || localStorage.getItem("token");
+      if (!token) throw new Error("Please login again.");
+      const data = await getWebsiteAnalytics(days, token);
+      setAnalytics(data);
+    } catch (err) {
+      setAnalyticsError(err.response?.data?.detail || err.message || "Unable to load visitor analytics.");
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  };
   // ========================================
   // LOAD MOVIE FILTER OPTIONS
   // ========================================
@@ -134,6 +153,7 @@ const [movieCreateError, setMovieCreateError] = useState("");
   
    useEffect(() => {
     loadDashboard();
+    loadAnalytics(30);
     loadSyncSettings();
     loadMovieFilters();
   }, []);
@@ -594,7 +614,36 @@ if (!validateFile(file, maxSize)) return;
               );
             })}
           </div>
-                    {/* ========================================
+                    <h2 className="admin-section-title">Website Visitor Analytics</h2>
+          <div className="admin-welcome" style={{ justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+            <p>Visitor tracking begins after this update is deployed. Unique visitors are counted by anonymous browser ID.</p>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <select value={analyticsDays} onChange={(event) => { const days = Number(event.target.value); setAnalyticsDays(days); loadAnalytics(days); }} aria-label="Analytics date range">
+                <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option><option value={365}>Last 365 days</option>
+              </select>
+              <button type="button" className="admin-refresh-btn" onClick={() => loadAnalytics()} disabled={analyticsLoading}><RefreshCw size={16} /> {analyticsLoading ? "Loading..." : "Refresh"}</button>
+            </div>
+          </div>
+          {analyticsError && <div className="admin-error">{analyticsError}</div>}
+          <div className="admin-stats-grid">
+            {[
+              ["Unique Visitors", analytics?.unique_visitors], ["Total Page Views", analytics?.total_page_views],
+              ["Home Visitors", analytics?.home_unique_visitors], ["Home Page Views", analytics?.home_views],
+              ["Movies Visitors", analytics?.movies_unique_visitors], ["Movies Page Views", analytics?.movies_views],
+              ["Movie Detail Views", analytics?.movie_detail_views], ["Guest Visitors", analytics?.guest_visitors],
+              ["Logged-in Visitors", analytics?.signed_in_visitors]
+            ].map(([title, value]) => (
+              <div className="admin-stat-card" key={title}><div className="admin-stat-icon"><Activity size={23} /></div><div><p>{title}</p><h2>{value ?? (analyticsLoading ? "…" : 0)}</h2></div></div>
+            ))}
+          </div>
+          <h3 className="admin-section-title">Daily Visitor Report</h3>
+          <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", minWidth: 520 }}>
+            <thead><tr><th style={{ textAlign: "left", padding: 10 }}>Date</th><th style={{ textAlign: "right", padding: 10 }}>Unique Visitors</th><th style={{ textAlign: "right", padding: 10 }}>Page Views</th><th style={{ textAlign: "right", padding: 10 }}>Home Views</th><th style={{ textAlign: "right", padding: 10 }}>Movies Views</th></tr></thead>
+            <tbody>{(analytics?.daily || []).map((day) => <tr key={day.date}><td style={{ padding: 10 }}>{day.date}</td><td style={{ textAlign: "right", padding: 10 }}>{day.unique_visitors}</td><td style={{ textAlign: "right", padding: 10 }}>{day.page_views}</td><td style={{ textAlign: "right", padding: 10 }}>{day.home_views}</td><td style={{ textAlign: "right", padding: 10 }}>{day.movies_views}</td></tr>)}
+              {!analyticsLoading && (analytics?.daily || []).length === 0 && <tr><td colSpan={5} style={{ padding: 14, textAlign: "center" }}>No tracked visits yet. Counts will appear after visitors use the updated app.</td></tr>}</tbody>
+          </table></div>
+
+          {/* ========================================
               PHASE 14 - ADD FULL-LENGTH MOVIE
           ======================================== */}
 
