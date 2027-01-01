@@ -106,16 +106,25 @@ for category in MEDIA_CATEGORIES:
 # CORS CONFIGURATION
 # ========================================
 
+configured_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:5173"
+    ).split(",")
+    if origin.strip()
+]
+
+# Always allow the deployed Echoes frontend, even if Railway's CORS_ORIGINS
+# variable has not yet been updated. Keep additional configured origins too.
+allowed_origins = list(dict.fromkeys([
+    "https://echoesfrontend-production.up.railway.app",
+    *configured_origins,
+]))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        origin.strip()
-        for origin in os.getenv(
-            "CORS_ORIGINS",
-            "http://localhost:5173"
-        ).split(",")
-        if origin.strip()
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
