@@ -340,3 +340,33 @@ nav button.active {
   .ott-home .hero-new-year-background-two,
   .ott-home .hero-new-year-background-three { display: none; }
 }
+
+/* Keep the main navigation in the Echoes pink/purple brand palette.
+   The New Year theme above uses broad !important selectors; these scoped
+   rules prevent its gold hover/active colors from overriding Navbar.css. */
+.ott-navbar {
+  border-bottom-color: rgba(255, 255, 255, .10) !important;
+  background-color: rgba(7, 9, 20, .96) !important;
+}
+.ott-navbar .nav-link {
+  color: #c5c8d6 !important;
+}
+.ott-navbar .nav-link:hover {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, .065) !important;
+  border-color: rgba(255, 255, 255, .10) !important;
+  text-shadow: none !important;
+}
+.ott-navbar .nav-link.active {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, rgba(255, 65, 108, .19), rgba(143, 76, 196, .13)) !important;
+  border-color: rgba(255, 90, 130, .24) !important;
+}
+.ott-navbar .nav-user {
+  color: #f8fafc !important;
+}
+.ott-navbar .logout-btn {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, #ff416c, #e62958) !important;
+  border-color: rgba(255, 65, 108, .48) !important;
+}
