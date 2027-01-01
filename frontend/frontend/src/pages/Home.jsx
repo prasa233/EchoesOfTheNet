@@ -306,6 +306,38 @@ const [globalLanguage, setGlobalLanguage] = useState("");
 
   // Navigation and My List
   const [activePage, setActivePage] = useState("Home");
+  const lastTrackedPageRef = useRef("");
+
+  useEffect(() => {
+    const normalizedPage = activePage === "Movies"
+      ? "movies"
+      : activePage === "Home"
+        ? "home"
+        : null;
+
+    const pageName = selectedMovie?.id ? "movie_detail" : normalizedPage;
+    if (!pageName) return;
+
+    const trackingKey = `${pageName}:${selectedMovie?.id || ""}`;
+    if (lastTrackedPageRef.current === trackingKey) return;
+    lastTrackedPageRef.current = trackingKey;
+
+    let visitorId = localStorage.getItem("eon_analytics_visitor_id");
+    if (!visitorId) {
+      visitorId = crypto.randomUUID();
+      localStorage.setItem("eon_analytics_visitor_id", visitorId);
+    }
+
+    trackWebsitePageView({
+      visitor_id: visitorId,
+      page_name: pageName,
+      page_path: window.location.pathname,
+      movie_id: selectedMovie?.id || null,
+      is_authenticated: Boolean(user?.id)
+    }).catch((error) => {
+      console.warn("Website analytics tracking failed:", error.message);
+    });
+  }, [activePage, selectedMovie?.id, user?.id]);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [watchlist, setWatchlist] = useState([]);
   const [watchlistLoading, setWatchlistLoading] = useState(false);
