@@ -314,3 +314,27 @@ def website_analytics_visitors(
             for row in rows
         ],
     }
+
+
+@router.get("/users/overview")
+def admin_users_overview(
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db)
+):
+    users = db.query(User).order_by(User.created_at.desc()).limit(1000).all()
+    return {
+        "total_users": db.query(User).count(),
+        "active_users": db.query(User).filter(User.is_active.is_(True)).count(),
+        "inactive_users": db.query(User).filter(User.is_active.is_(False)).count(),
+        "users": [
+            {
+                "id": user.id,
+                "username": user.username,
+                "email": user.email,
+                "role": user.role,
+                "is_active": bool(user.is_active),
+                "registered_at": user.created_at.isoformat() if user.created_at else None,
+            }
+            for user in users
+        ],
+    }
