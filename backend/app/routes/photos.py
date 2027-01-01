@@ -2,10 +2,8 @@
 import os
 import ipaddress
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, quote
 from uuid import uuid4
-import base64
-import json
 
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -471,11 +469,11 @@ def add_photo_from_url(
 
 
 # ========================================
-# GENERATE IMAGE USING CLOUDFLARE WORKERS AI
+# GENERATE IMAGE USING POLLINATIONS CLASSIC (NO API KEY)
 # ========================================
 
 @router.post("/generate-ai")
-def generate_cloudflare_photo(
+def generate_pollinations_photo(
     payload: GeminiPhotoRequest,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
@@ -494,133 +492,92 @@ def generate_cloudflare_photo(
             detail="Prompt cannot exceed 1000 characters."
         )
 
-    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID")
-    api_token = os.getenv("CLOUDFLARE_API_TOKEN")
-
-    if not account_id or not api_token:
-        raise HTTPException(
-            status_code=503,
-            detail="Cloudflare AI credentials are not configured."
-        )
-
-    model = "@cf/black-forest-labs/flux-1-schnell"
-
+    # Pollinations Classic is keyless, but limits anonymous generation
+    # to one image every 45 seconds per source IP.
+    encoded_prompt = quote(prompt, safe="")
     api_url = (
-        f"https://api.cloudflare.com/client/v4/accounts/"
-        f"{account_id}/ai/run/{model}"
+        f"https://image.pollinations.ai/prompt/{encoded_prompt}"
+        "?width=768&height=768"
     )
 
-    request_body = json.dumps({
-        "prompt": prompt,
-        "steps": 4
-    }).encode("utf-8")
-
-    cloudflare_request = Request(
+    image_request = Request(
         api_url,
-        data=request_body,
         headers={
-            "Authorization": f"Bearer {api_token}",
-            "Content-Type": "application/json"
+            "Accept": "image/jpeg,image/png,image/webp",
+            "User-Agent": "EchoesOfTheNet/1.0"
         },
-        method="POST"
+        method="GET"
     )
 
     try:
-        with urlopen(cloudflare_request, timeout=120) as response:
-            response_data = json.loads(
-                response.read().decode("utf-8")
-            )
+        with urlopen(image_request, timeout=120) as response:
+            content_type = response.headers.get(
+                "Content-Type", ""
+            ).split(";")[0].strip().lower()
 
-        if not response_data.get("success", False):
-            errors = response_data.get("errors", [])
-            error_text = str(errors).upper()
-
-            if "3036" in error_text:
+            if content_type not in {
+                "image/jpeg", "image/png", "image/webp"
+            }:
                 raise HTTPException(
-                    status_code=429,
-                    detail="Cloudflare's daily free AI allowance has been used. Try again after the daily reset."
+                    status_code=502,
+                    detail="Pollinations did not return a valid image. Please try again."
                 )
 
-            if "5035" in error_text:
-                raise HTTPException(
-                    status_code=503,
-                    detail="This Cloudflare model requires a paid plan. No paid upgrade has been configured."
-                )
+            image_bytes = response.read(MAX_FILE_SIZE + 1)
 
+        if len(image_bytes) > MAX_FILE_SIZE:
             raise HTTPException(
-                status_code=502,
-                detail="Cloudflare could not generate the image."
+                status_code=413,
+                detail="Generated image exceeds the 10 MB limit."
             )
 
-        result = response_data.get("result") or {}
-        image_base64 = result.get("image")
-
-        if not image_base64:
-            raise HTTPException(
-                status_code=502,
-                detail="Cloudflare did not return an image. Try another prompt."
-            )
-
-        try:
-            image_bytes = base64.b64decode(
-                image_base64,
-                validate=True
-            )
-        except Exception:
-            raise HTTPException(
-                status_code=502,
-                detail="Cloudflare returned invalid image data."
-            )
         image_url, storage_path = save_generated_image(
-    image_bytes,
-    "image/jpeg"
-    )
+            image_bytes,
+            content_type
+        )
 
     except HTTPException:
         raise
 
     except HTTPError as exc:
-        error_body = exc.read().decode(
+        error_body = exc.read(2048).decode(
             "utf-8",
             errors="replace"
         )
+        print("Pollinations HTTP error:", exc.code, error_body)
 
-        print("Cloudflare HTTP error:", exc.code, error_body)
-
-        if exc.code == 429:
+        if exc.code in (402, 429):
+            retry_after = exc.headers.get("Retry-After", "45")
             raise HTTPException(
                 status_code=429,
-                detail="Cloudflare AI quota or capacity limit reached. Please try again later."
+                detail=f"Free image limit reached. Please wait {retry_after} seconds before generating another image."
             )
 
-        if exc.code == 403:
+        if exc.code in (502, 503, 504):
             raise HTTPException(
-                status_code=403,
-                detail="Cloudflare rejected the request. Check your API token permissions and model access."
+                status_code=503,
+                detail="Pollinations image generation is temporarily unavailable. Please try again later."
             )
 
         raise HTTPException(
             status_code=502,
-            detail="Cloudflare image generation failed. Check backend logs."
+            detail="Pollinations image generation failed. Please try again."
         )
 
     except URLError as exc:
-        print("Cloudflare connection error:", str(exc))
-
+        print("Pollinations connection error:", str(exc))
         raise HTTPException(
-            status_code=502,
-            detail="Could not connect to Cloudflare AI. Please try again."
+            status_code=503,
+            detail="Could not connect to Pollinations AI. Please try again later."
         )
 
     except Exception as exc:
-        print("Cloudflare generation error:", str(exc))
-
+        print("Pollinations generation error:", str(exc))
         raise HTTPException(
             status_code=502,
-            detail="Cloudflare image generation failed. Check backend logs."
+            detail="Image generation failed. Check backend logs."
         )
 
-    # Save generated image details in the database.
     try:
         photo = Photo(
             user_id=current_user.id,
@@ -635,7 +592,7 @@ def generate_cloudflare_photo(
         db.refresh(photo)
 
         return {
-            "message": "Cloudflare AI image generated successfully.",
+            "message": "AI image generated successfully using Pollinations.",
             "photo": photo_response(photo)
         }
 
@@ -644,10 +601,7 @@ def generate_cloudflare_photo(
         delete_from_supabase(storage_path)
         raise
 
-          
 
-   
-# ========================================
 # UPDATE PHOTO DETAILS
 # ========================================
 
