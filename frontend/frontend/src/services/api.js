@@ -20,6 +20,11 @@ export const trackWebsitePageView = async (payload) => {
   return response.data;
 };
 
+export const getAdminUsersOverview = async (token) => {
+  const response = await api.get("/admin/users/overview", authConfig(token));
+  return response.data;
+};
+
 export const getWebsiteVisitors = async (days, token) => {
   const response = await api.get("/admin/analytics/visitors", {
     params: { days },
