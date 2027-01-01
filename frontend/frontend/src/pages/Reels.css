@@ -887,3 +887,36 @@
   text-decoration: none;
   font-weight: 600;
 }
+
+/* EON REELS — electric violet controls */
+.reels-page {
+  background: radial-gradient(ellipse at 90% 0%,rgba(139,92,246,.12),transparent 35%);
+}
+.reels-page .reels-refresh,.reels-page .reels-create,.reels-page .reel-secondary-button {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:42px;padding:10px 17px;border:1px solid rgba(167,139,250,.35)!important;
+  border-radius:12px;background:linear-gradient(125deg,#7c3aed,#4f46e5)!important;
+  color:#fff!important;font-weight:750;cursor:pointer;box-shadow:0 7px 20px rgba(109,40,217,.22)!important;
+  transition:transform .2s ease,filter .2s ease,box-shadow .2s ease;
+}
+.reels-page .reels-refresh:hover,.reels-page .reels-create:hover,.reels-page .reel-secondary-button:hover {
+  transform:translateY(-2px);filter:brightness(1.14);box-shadow:0 11px 26px rgba(109,40,217,.34)!important;
+}
+.reels-page .reels-language-btn {
+  border:1px solid rgba(167,139,250,.22);border-radius:999px;background:rgba(124,58,237,.10);
+  color:#ddd6fe;transition:.2s ease;
+}
+.reels-page .reels-language-btn.selected {
+  border-color:#a78bfa;background:linear-gradient(120deg,#7c3aed,#4f46e5);color:#fff;
+  box-shadow:0 5px 18px rgba(124,58,237,.26);
+}
+.reels-page .reel-play-overlay {
+  border:2px solid rgba(255,255,255,.8)!important;
+  background:linear-gradient(135deg,#ff416c,#e11d48)!important;color:#fff!important;
+  box-shadow:0 0 0 8px rgba(255,65,108,.16),0 8px 25px rgba(0,0,0,.35)!important;
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+.reels-page .reel-play-overlay:hover {transform:scale(1.09);box-shadow:0 0 0 12px rgba(255,65,108,.18),0 10px 30px rgba(0,0,0,.4)!important;}
+.reels-page .reel-actions button {transition:transform .18s ease,color .18s ease;}
+.reels-page .reel-actions button:hover {transform:translateY(-2px);color:#c4b5fd;}
+.reels-page button:focus-visible {outline:3px solid rgba(167,139,250,.6);outline-offset:3px;}
