@@ -678,7 +678,7 @@ def import_free_library_images(
     params = urlencode({
         "action": "query",
         "generator": "search",
-        "gsrsearch": f"filetype:bitmap {query}",
+        "gsrsearch": query,
         "gsrnamespace": 6,
         "gsrlimit": min(limit * 5, 40),
         "prop": "imageinfo",
@@ -701,6 +701,9 @@ def import_free_library_images(
     pages = (payload.get("query") or {}).get("pages") or {}
     imported = []
     skipped = 0
+    candidate_count = len(pages)
+    license_rejected = 0
+    import_errors = []
 
     for page in pages.values():
         if len(imported) >= limit:
@@ -708,6 +711,7 @@ def import_free_library_images(
         info = (page.get("imageinfo") or [{}])[0]
         metadata = info.get("extmetadata") or {}
         if not _commons_reusable_license(metadata):
+            license_rejected += 1
             skipped += 1
             continue
 
@@ -755,13 +759,27 @@ def import_free_library_images(
             db.rollback()
             if uploaded:
                 delete_from_supabase(uploaded.get("path") or uploaded.get("url"))
-            print("Wikimedia image import skipped:", file_title, str(exc))
+            error_message = str(exc)
+            print("Wikimedia image import skipped:", file_title, error_message)
+            import_errors.append(f"{file_title}: {error_message[:180]}")
             skipped += 1
 
+    if not candidate_count:
+        message = "Wikimedia Commons returned no matching files. Try a broader search term."
+    elif not imported and license_rejected == candidate_count:
+        message = "Matching files were found, but none were marked CC0 or public domain. Try another search term."
+    elif not imported and import_errors:
+        message = "Matching reusable files were found, but importing them failed. Check the returned import errors."
+    else:
+        message = f"Imported and published {len(imported)} free image(s)."
+
     return {
-        "message": f"Imported and published {len(imported)} free image(s).",
+        "message": message,
         "imported_count": len(imported),
+        "candidate_count": candidate_count,
+        "license_rejected_count": license_rejected,
         "skipped_count": skipped,
+        "import_errors": import_errors[:5],
         "photos": imported,
     }
 
