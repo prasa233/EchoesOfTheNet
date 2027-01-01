@@ -2346,6 +2346,26 @@ const featuredSeries =
               )}
             </section>
 
+            {/* NEW YEAR 2027 CELEBRATION */}
+            <section className="new-year-celebration" aria-label="Happy New Year 2027 celebration">
+              <div className="new-year-backgrounds" aria-hidden="true">
+                <div className="new-year-background new-year-background-one" />
+                <div className="new-year-background new-year-background-two" />
+                <div className="new-year-background new-year-background-three" />
+              </div>
+              <div className="new-year-celebration-content">
+                <span className="new-year-kicker">ECHOES OF THE NET WISHES YOU</span>
+                <h2>HAPPY NEW YEAR <span>2027</span></h2>
+                <p>One World. Infinite Stories. A year full of new beginnings.</p>
+              </div>
+              <div className="new-year-marquee" aria-label="Happy New Year 2027">
+                <div className="new-year-marquee-track" aria-hidden="true">
+                  <span>✦ HAPPY NEW YEAR 2027 ✦ WISHING YOU JOY, SUCCESS &amp; HAPPINESS ✦&nbsp;</span>
+                  <span>✦ HAPPY NEW YEAR 2027 ✦ WISHING YOU JOY, SUCCESS &amp; HAPPINESS ✦&nbsp;</span>
+                </div>
+              </div>
+            </section>
+
             {/* FOOTER */}
 
             <footer className="ott-footer">
