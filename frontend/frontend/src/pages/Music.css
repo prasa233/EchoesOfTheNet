@@ -574,3 +574,34 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* EON MUSIC — premium emerald/cyan controls */
+.music-page {
+  background: radial-gradient(ellipse at 10% 0%,rgba(16,185,129,.09),transparent 34%);
+}
+.music-page .music-catalog-panel,.music-page .music-upload-panel,.music-page .music-card {
+  border: 1px solid rgba(45,212,191,.15);
+  border-radius: 18px;
+  background: linear-gradient(145deg,rgba(18,31,37,.96),rgba(12,17,29,.98));
+  box-shadow: 0 12px 32px rgba(0,0,0,.2);
+}
+.music-page .music-refresh,.music-page .catalog-select-button,.music-page .music-submit {
+  display: inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:42px;padding:10px 17px;border:1px solid rgba(45,212,191,.35)!important;
+  border-radius:11px;background:linear-gradient(120deg,#059669,#0891b2)!important;
+  color:#fff!important;font-weight:750;cursor:pointer;
+  box-shadow:0 6px 18px rgba(6,182,166,.2)!important;transition:.2s ease;
+}
+.music-page .music-refresh:hover,.music-page .catalog-select-button:hover:not(:disabled),.music-page .music-submit:hover:not(:disabled) {
+  transform:translateY(-2px);filter:brightness(1.13);box-shadow:0 10px 25px rgba(6,182,166,.3)!important;
+}
+.music-page .music-method-tabs button {
+  border:1px solid rgba(45,212,191,.22);border-radius:10px;background:#10252b;color:#c7f9ef;
+  font-weight:700;transition:.2s ease;
+}
+.music-page .music-method-tabs button.active {
+  background:linear-gradient(120deg,#059669,#0891b2);border-color:#2dd4bf;color:#fff;
+  box-shadow:0 5px 17px rgba(6,182,166,.22);
+}
+.music-page .music-delete-button {border-radius:10px;}
+.music-page button:focus-visible {outline:3px solid rgba(45,212,191,.55);outline-offset:3px;}
