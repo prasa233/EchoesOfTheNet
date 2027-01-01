@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from app.models import (
 )
 from app.auth.routes import get_current_admin
 from app.services.movie_sync import refresh_existing_movies
+from app.routes.analytics import ensure_analytics_table
 
 
 router = APIRouter(
@@ -187,3 +188,80 @@ def run_manual_movie_sync(
             status_code=500,
             detail=f"Movie sync failed: {str(exc)}"
         )
+
+
+# ========================================
+# WEBSITE VISITOR ANALYTICS
+# ========================================
+
+@router.get("/analytics/overview")
+def website_analytics_overview(
+    days: int = Query(default=30, ge=1, le=365),
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db)
+):
+    ensure_analytics_table(db)
+
+    summary = db.execute(
+        text("""
+            SELECT
+                COUNT(*) AS total_page_views,
+                COUNT(DISTINCT visitor_id) AS unique_visitors,
+                COUNT(*) FILTER (WHERE page_name = 'home') AS home_views,
+                COUNT(DISTINCT visitor_id) FILTER (WHERE page_name = 'home') AS home_unique_visitors,
+                COUNT(*) FILTER (WHERE page_name = 'movies') AS movies_views,
+                COUNT(DISTINCT visitor_id) FILTER (WHERE page_name = 'movies') AS movies_unique_visitors,
+                COUNT(*) FILTER (WHERE page_name = 'movie_detail') AS movie_detail_views,
+                COUNT(DISTINCT visitor_id) FILTER (WHERE page_name = 'movie_detail') AS movie_detail_unique_visitors,
+                COUNT(DISTINCT visitor_id) FILTER (WHERE is_authenticated = FALSE) AS guest_visitors,
+                COUNT(DISTINCT visitor_id) FILTER (WHERE is_authenticated = TRUE) AS signed_in_visitors
+            FROM website_page_views
+            WHERE created_at >= NOW() - (:days * INTERVAL '1 day')
+        """),
+        {"days": days},
+    ).mappings().one()
+
+    daily_rows = db.execute(
+        text("""
+            SELECT
+                DATE(created_at) AS visit_date,
+                COUNT(*) AS page_views,
+                COUNT(DISTINCT visitor_id) AS unique_visitors,
+                COUNT(*) FILTER (WHERE page_name = 'home') AS home_views,
+                COUNT(*) FILTER (WHERE page_name = 'movies') AS movies_views
+            FROM website_page_views
+            WHERE created_at >= NOW() - (:days * INTERVAL '1 day')
+            GROUP BY DATE(created_at)
+            ORDER BY visit_date
+        """),
+        {"days": days},
+    ).mappings().all()
+
+    total_users = db.query(User).count()
+    active_users = db.query(User).filter(User.is_active.is_(True)).count()
+
+    return {
+        "period_days": days,
+        "registered_users": total_users,
+        "active_users": active_users,
+        "total_page_views": int(summary["total_page_views"] or 0),
+        "unique_visitors": int(summary["unique_visitors"] or 0),
+        "home_views": int(summary["home_views"] or 0),
+        "home_unique_visitors": int(summary["home_unique_visitors"] or 0),
+        "movies_views": int(summary["movies_views"] or 0),
+        "movies_unique_visitors": int(summary["movies_unique_visitors"] or 0),
+        "movie_detail_views": int(summary["movie_detail_views"] or 0),
+        "movie_detail_unique_visitors": int(summary["movie_detail_unique_visitors"] or 0),
+        "guest_visitors": int(summary["guest_visitors"] or 0),
+        "signed_in_visitors": int(summary["signed_in_visitors"] or 0),
+        "daily": [
+            {
+                "date": row["visit_date"].isoformat(),
+                "page_views": int(row["page_views"]),
+                "unique_visitors": int(row["unique_visitors"]),
+                "home_views": int(row["home_views"]),
+                "movies_views": int(row["movies_views"]),
+            }
+            for row in daily_rows
+        ],
+    }
