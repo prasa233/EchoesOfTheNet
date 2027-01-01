@@ -746,16 +746,6 @@ export const getAllPhotosAdmin = async (token) => {
   return response.data;
 };
 
-// Import and publish CC0/public-domain images from Wikimedia Commons.
-export const importFreeLibraryPhotos = async (query, token, limit = 4) => {
-  const response = await api.post(
-    "/photos/library/import",
-    null,
-    { ...authConfig(token), params: { query, limit } }
-  );
-  return response.data;
-};
-
 // Upload a photo
 export const uploadPhoto = async (formData, token) => {
   const response = await api.post(
