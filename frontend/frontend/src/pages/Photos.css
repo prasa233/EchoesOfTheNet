@@ -190,7 +190,7 @@
 
 .photos-create-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 17px;
 }
 
@@ -337,6 +337,15 @@
 
 .photos-ai-card {
   border-color: #5d397b;
+}
+
+.photos-library-card {
+  border-color: #286b4b;
+}
+
+.photos-library-card .photos-create-card-icon {
+  background: rgba(22, 163, 74, 0.14);
+  color: #86efac;
 }
 
 .photos-ai-card .photos-create-card-icon {
