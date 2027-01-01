@@ -1723,6 +1723,11 @@ const featuredSeries =
             {/* HERO */}
 
             <section className="hero-banner" id="home">
+              <div className="hero-new-year-backgrounds" aria-hidden="true">
+                <div className="hero-new-year-background hero-new-year-background-one" />
+                <div className="hero-new-year-background hero-new-year-background-two" />
+                <div className="hero-new-year-background hero-new-year-background-three" />
+              </div>
               <div className="hero-overlay">
                 <div className="hero-content">
                   <span className="hero-tag">
