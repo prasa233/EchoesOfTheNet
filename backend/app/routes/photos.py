@@ -675,37 +675,72 @@ def import_free_library_images(
         raise HTTPException(status_code=400, detail="Search text cannot exceed 100 characters.")
 
     limit = max(1, min(int(limit), 8))
-    params = urlencode({
+    headers = {"User-Agent": "EchoesOfTheNet/1.0 (free image library)"}
+
+    # Use the standard list=search API first, then fetch image metadata by title.
+    search_params = urlencode({
         "action": "query",
-        "generator": "search",
-        "gsrsearch": query,
-        "gsrnamespace": 6,
-        "gsrlimit": min(limit * 5, 40),
-        "prop": "imageinfo",
-        "iiprop": "url|mime|extmetadata",
-        "iiurlwidth": 1200,
+        "list": "search",
+        "srsearch": query,
+        "srnamespace": 6,
+        "srwhat": "text",
+        "srlimit": 50,
         "format": "json",
+        "formatversion": 2,
     })
-    request = Request(
-        f"https://commons.wikimedia.org/w/api.php?{params}",
-        headers={"User-Agent": "EchoesOfTheNet/1.0 (free image library)"},
-        method="GET",
-    )
     try:
-        with urlopen(request, timeout=20) as response:
-            payload = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))
+        search_request = Request(
+            f"https://commons.wikimedia.org/w/api.php?{search_params}",
+            headers=headers,
+            method="GET",
+        )
+        with urlopen(search_request, timeout=20) as response:
+            search_payload = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))
+
+        search_results = (search_payload.get("query") or {}).get("search") or []
+        titles = [item.get("title") for item in search_results if item.get("title")]
+
+        if not titles:
+            return {
+                "message": "Wikimedia Commons found no matching image files. Try a shorter or broader search term.",
+                "imported_count": 0,
+                "candidate_count": 0,
+                "license_rejected_count": 0,
+                "skipped_count": 0,
+                "import_errors": [],
+                "photos": [],
+            }
+
+        image_params = urlencode({
+            "action": "query",
+            "titles": "|".join(titles),
+            "prop": "imageinfo",
+            "iiprop": "url|mime|extmetadata",
+            "iiurlwidth": 1200,
+            "format": "json",
+            "formatversion": 2,
+        })
+        image_request = Request(
+            f"https://commons.wikimedia.org/w/api.php?{image_params}",
+            headers=headers,
+            method="GET",
+        )
+        with urlopen(image_request, timeout=20) as response:
+            image_payload = json.loads(response.read(4 * 1024 * 1024).decode("utf-8"))
     except Exception as exc:
         print("Wikimedia Commons search error:", str(exc))
         raise HTTPException(status_code=503, detail="Free image library is temporarily unavailable.")
 
-    pages = (payload.get("query") or {}).get("pages") or {}
+    pages = (image_payload.get("query") or {}).get("pages") or []
+    if isinstance(pages, dict):
+        pages = list(pages.values())
+
     imported = []
     skipped = 0
-    candidate_count = len(pages)
     license_rejected = 0
     import_errors = []
 
-    for page in pages.values():
+    for page in pages:
         if len(imported) >= limit:
             break
         info = (page.get("imageinfo") or [{}])[0]
@@ -757,26 +792,22 @@ def import_free_library_images(
             imported.append(photo_response(photo))
         except Exception as exc:
             db.rollback()
-            if uploaded:
-                delete_from_supabase(uploaded.get("path") or uploaded.get("url"))
             error_message = str(exc)
             print("Wikimedia image import skipped:", file_title, error_message)
             import_errors.append(f"{file_title}: {error_message[:180]}")
             skipped += 1
 
-    if not candidate_count:
-        message = "Wikimedia Commons returned no matching files. Try a broader search term."
-    elif not imported and license_rejected == candidate_count:
+    if not imported and license_rejected == len(pages) and pages:
         message = "Matching files were found, but none were marked CC0 or public domain. Try another search term."
     elif not imported and import_errors:
-        message = "Matching reusable files were found, but importing them failed. Check the returned import errors."
+        message = "Matching reusable files were found, but importing them failed. Check import_errors for details."
     else:
         message = f"Imported and published {len(imported)} free image(s)."
 
     return {
         "message": message,
         "imported_count": len(imported),
-        "candidate_count": candidate_count,
+        "candidate_count": len(pages),
         "license_rejected_count": license_rejected,
         "skipped_count": skipped,
         "import_errors": import_errors[:5],
