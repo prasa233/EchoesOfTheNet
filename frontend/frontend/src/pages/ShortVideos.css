@@ -388,3 +388,32 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* EON SHORT VIDEOS — energetic orange/coral controls */
+.short-videos-page {
+  background: radial-gradient(ellipse at 12% 0%,rgba(249,115,22,.11),transparent 35%);
+}
+.short-videos-page .short-upload-panel,.short-videos-page .short-video-card {
+  border:1px solid rgba(251,146,60,.18);border-radius:18px;
+  background:linear-gradient(145deg,rgba(35,24,23,.96),rgba(15,16,26,.98));
+  box-shadow:0 12px 32px rgba(0,0,0,.22);
+}
+.short-videos-page .short-refresh-btn,.short-videos-page .short-mode-tabs button {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:42px;padding:10px 17px;border:1px solid rgba(251,146,60,.34)!important;
+  border-radius:11px;background:linear-gradient(125deg,#ea580c,#db2777)!important;
+  color:#fff!important;font-weight:750;cursor:pointer;transition:.2s ease;
+  box-shadow:0 6px 18px rgba(234,88,12,.2)!important;
+}
+.short-videos-page .short-refresh-btn:hover,.short-videos-page .short-mode-tabs button:hover {
+  transform:translateY(-2px);filter:brightness(1.12);box-shadow:0 10px 24px rgba(234,88,12,.3)!important;
+}
+.short-videos-page .short-mode-tabs button.active {
+  background:linear-gradient(125deg,#f97316,#e11d48)!important;border-color:#fdba74!important;
+}
+.short-videos-page .short-mute-btn {
+  border:1px solid rgba(255,255,255,.28);background:linear-gradient(135deg,#f97316,#db2777);
+  color:#fff;box-shadow:0 5px 16px rgba(0,0,0,.3);transition:.2s ease;
+}
+.short-videos-page .short-mute-btn:hover {transform:scale(1.06);filter:brightness(1.15);}
+.short-videos-page button:focus-visible {outline:3px solid rgba(251,146,60,.6);outline-offset:3px;}
