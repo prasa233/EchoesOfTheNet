@@ -1,0 +1,141 @@
+/* ECHOES OF THE NET — NEW YEAR 2027 GLOBAL FESTIVE THEME
+   Shared visual layer for the complete frontend. Keeps component layouts intact. */
+:root {
+  --ny-gold: #f7c85b;
+  --ny-gold-light: #ffe8a3;
+  --ny-red: #e83b55;
+  --ny-purple: #8c62d8;
+  --ny-midnight: #080b18;
+  --ny-panel: rgba(20, 22, 39, .94);
+  --ny-gold-border: rgba(247, 200, 91, .28);
+}
+
+html, body, #root {
+  background-color: var(--ny-midnight);
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse at 8% 4%, rgba(247, 200, 91, .075), transparent 28%),
+    radial-gradient(ellipse at 92% 12%, rgba(232, 59, 85, .09), transparent 30%),
+    radial-gradient(ellipse at 50% 100%, rgba(140, 98, 216, .07), transparent 38%);
+  background-attachment: fixed;
+}
+
+button, [role="button"], input[type="button"], input[type="submit"] {
+  transition: color .2s ease, background .2s ease, border-color .2s ease,
+    box-shadow .2s ease, transform .2s ease;
+}
+
+button:not(:disabled):hover, [role="button"]:hover,
+input[type="button"]:hover, input[type="submit"]:hover {
+  border-color: var(--ny-gold) !important;
+  box-shadow: 0 0 16px rgba(247, 200, 91, .18);
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--ny-gold) !important;
+  outline-offset: 3px;
+}
+
+header, nav, .ott-navbar, .navbar, .main-navbar, .top-navbar,
+.navigation, .nav-container {
+  border-color: var(--ny-gold-border) !important;
+}
+
+.ott-navbar, .navbar, .main-navbar, .top-navbar, .navigation {
+  background-color: rgba(8, 11, 24, .96) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .28), 0 1px 0 rgba(247, 200, 91, .12);
+  backdrop-filter: blur(16px);
+}
+
+nav a:hover, .navbar a:hover, .ott-navbar a:hover,
+.nav-link:hover, nav button:hover {
+  color: var(--ny-gold-light) !important;
+  text-shadow: 0 0 12px rgba(247, 200, 91, .35);
+}
+
+nav a.active, .nav-link.active, .navbar a.active,
+nav button.active {
+  color: var(--ny-gold) !important;
+}
+
+.ott-home .play-button, .ott-home .submit-btn,
+.ott-home button.primary, .ott-home .primary-btn,
+.ott-home .series-slide-cta, .ott-home .movie-search button[type="submit"] {
+  color: #191323 !important;
+  background: linear-gradient(120deg, #ffe8a3, #f7c85b 48%, #e8a93c) !important;
+  border: 1px solid rgba(255, 232, 163, .75) !important;
+  box-shadow: 0 5px 20px rgba(247, 200, 91, .18);
+  font-weight: 800;
+}
+
+.ott-home .info-button, .ott-home .watchlist-btn,
+.ott-home .secondary-btn, .ott-home button.secondary {
+  border-color: rgba(247, 200, 91, .42) !important;
+  color: var(--ny-gold-light) !important;
+  background: rgba(247, 200, 91, .08) !important;
+}
+
+.ott-home .movie-card, .ott-home .movie-modal,
+.ott-home .watching-card, .ott-home .episode-card,
+.ott-home .movie-search, .ott-home .home-notice,
+.ott-home .empty-watchlist, .ott-home .movie-review {
+  border-color: rgba(247, 200, 91, .16) !important;
+}
+
+.ott-home .movie-card:hover {
+  border-color: rgba(247, 200, 91, .55) !important;
+  box-shadow: 0 12px 32px rgba(247, 200, 91, .09);
+}
+
+.ott-home .section-label, .ott-home .hero-meta,
+.ott-home .modal-meta, .ott-home .movie-review strong {
+  color: var(--ny-gold) !important;
+}
+
+.ott-home .ott-footer {
+  border-top-color: var(--ny-gold-border) !important;
+}
+
+.auth-card {
+  border-color: rgba(247, 200, 91, .32) !important;
+  box-shadow: 0 25px 80px rgba(0,0,0,.65), 0 0 32px rgba(247,200,91,.08);
+}
+
+.auth-card h1 {
+  color: var(--ny-gold) !important;
+  text-shadow: 0 0 18px rgba(247, 200, 91, .25);
+}
+
+.auth-card h1 span { color: #fff !important; }
+
+.auth-card .submit-btn, .auth-card .tabs button.active {
+  color: #191323 !important;
+  background: linear-gradient(120deg, #ffe8a3, #f7c85b 48%, #e8a93c) !important;
+}
+
+.auth-card input:focus {
+  border-color: var(--ny-gold) !important;
+  box-shadow: 0 0 0 3px rgba(247, 200, 91, .12) !important;
+}
+
+/* Consistent festive accent for pages and admin panels without changing layout. */
+[class*="card"], [class*="panel"], [class*="modal"], [class*="section"] {
+  scrollbar-color: var(--ny-gold) transparent;
+}
+
+@media (max-width: 700px) {
+  .ott-navbar, .navbar, .main-navbar, .top-navbar {
+    backdrop-filter: blur(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
