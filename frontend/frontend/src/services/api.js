@@ -15,6 +15,19 @@ const api = axios.create({
 // AUTHORIZATION HELPER
 // ==============================
 
+export const trackWebsitePageView = async (payload) => {
+  const response = await api.post("/analytics/track", payload);
+  return response.data;
+};
+
+export const getWebsiteAnalytics = async (days, token) => {
+  const response = await api.get("/admin/analytics/overview", {
+    params: { days },
+    ...authConfig(token)
+  });
+  return response.data;
+};
+
 const authConfig = (token) => ({
   headers: {
     Authorization: `Bearer ${token}`
