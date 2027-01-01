@@ -1,9 +1,12 @@
 
 import os
 import ipaddress
+import json
+import re
 from pathlib import Path
-from urllib.parse import urlparse, quote
+from urllib.parse import urlparse, quote, urlencode
 from uuid import uuid4
+from html import unescape
 
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -600,6 +603,167 @@ def generate_pollinations_photo(
         db.rollback()
         delete_from_supabase(storage_path)
         raise
+
+
+
+# ========================================
+# FREE IMAGE LIBRARY - PUBLIC DOMAIN / CC0
+# ========================================
+
+def _commons_metadata_value(metadata, key):
+    value = metadata.get(key, {})
+    if isinstance(value, dict):
+        value = value.get("value", "")
+    return unescape(re.sub(r"<[^>]+>", "", str(value or ""))).strip()
+
+
+def _commons_reusable_license(metadata):
+    license_name = _commons_metadata_value(metadata, "LicenseShortName").lower()
+    return (
+        license_name == "cc0"
+        or "public domain" in license_name
+        or license_name.startswith("pd-")
+    )
+
+
+def _download_commons_image(image_url):
+    parsed = urlparse(image_url)
+    if parsed.scheme != "https" or parsed.hostname != "upload.wikimedia.org":
+        raise ValueError("Image host is not an approved Wikimedia Commons host.")
+
+    request = Request(
+        image_url,
+        headers={"User-Agent": "EchoesOfTheNet/1.0 (free image library)", "Accept": "image/jpeg,image/png,image/webp"},
+        method="GET",
+    )
+    with urlopen(request, timeout=25) as response:
+        final_url = urlparse(response.geturl())
+        if final_url.scheme != "https" or final_url.hostname != "upload.wikimedia.org":
+            raise ValueError("Unexpected image redirect.")
+        content_type = response.headers.get("Content-Type", "").split(";")[0].lower()
+        if content_type not in {"image/jpeg", "image/png", "image/webp"}:
+            raise ValueError("Unsupported image type.")
+        image_bytes = response.read(MAX_FILE_SIZE + 1)
+
+    if not image_bytes or len(image_bytes) > MAX_FILE_SIZE:
+        raise ValueError("Image is empty or larger than 10 MB.")
+
+    signatures = {
+        "image/jpeg": (b"\xff\xd8\xff", ".jpg"),
+        "image/png": (b"\x89PNG\r\n\x1a\n", ".png"),
+        "image/webp": (b"RIFF", ".webp"),
+    }
+    signature, extension = signatures[content_type]
+    if not image_bytes.startswith(signature):
+        raise ValueError("Image file signature does not match its content type.")
+    if content_type == "image/webp" and image_bytes[8:12] != b"WEBP":
+        raise ValueError("Invalid WEBP image.")
+    return image_bytes, content_type, extension
+
+
+@router.post("/library/import")
+def import_free_library_images(
+    query: str,
+    limit: int = 4,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    query = (query or "").strip()
+    if len(query) < 2:
+        raise HTTPException(status_code=400, detail="Enter at least 2 characters to search.")
+    if len(query) > 100:
+        raise HTTPException(status_code=400, detail="Search text cannot exceed 100 characters.")
+
+    limit = max(1, min(int(limit), 8))
+    params = urlencode({
+        "action": "query",
+        "generator": "search",
+        "gsrsearch": f"filetype:bitmap {query}",
+        "gsrnamespace": 6,
+        "gsrlimit": min(limit * 5, 40),
+        "prop": "imageinfo",
+        "iiprop": "url|mime|extmetadata",
+        "iiurlwidth": 1200,
+        "format": "json",
+    })
+    request = Request(
+        f"https://commons.wikimedia.org/w/api.php?{params}",
+        headers={"User-Agent": "EchoesOfTheNet/1.0 (free image library)"},
+        method="GET",
+    )
+    try:
+        with urlopen(request, timeout=20) as response:
+            payload = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))
+    except Exception as exc:
+        print("Wikimedia Commons search error:", str(exc))
+        raise HTTPException(status_code=503, detail="Free image library is temporarily unavailable.")
+
+    pages = (payload.get("query") or {}).get("pages") or {}
+    imported = []
+    skipped = 0
+
+    for page in pages.values():
+        if len(imported) >= limit:
+            break
+        info = (page.get("imageinfo") or [{}])[0]
+        metadata = info.get("extmetadata") or {}
+        if not _commons_reusable_license(metadata):
+            skipped += 1
+            continue
+
+        file_title = str(page.get("title") or "Commons image")
+        marker = f"Commons file: {file_title}"
+        if db.query(Photo).filter(Photo.description.contains(marker)).first():
+            skipped += 1
+            continue
+
+        image_url = info.get("thumburl") or info.get("url")
+        if not image_url:
+            skipped += 1
+            continue
+
+        uploaded = None
+        try:
+            image_bytes, content_type, extension = _download_commons_image(image_url)
+            uploaded = upload_bytes_to_supabase(
+                image_bytes=image_bytes,
+                category="photos",
+                extension=extension,
+                content_type=content_type,
+            )
+            creator = _commons_metadata_value(metadata, "Artist") or "Unknown"
+            license_name = _commons_metadata_value(metadata, "LicenseShortName") or "Public domain"
+            source_page = info.get("descriptionurl") or ""
+            description = (
+                f"Automatically imported from Wikimedia Commons. {marker}. "
+                f"Creator: {creator}. Reuse status: {license_name}. Source: {source_page}"
+            )
+            title = _commons_metadata_value(metadata, "ObjectName") or file_title.split(":", 1)[-1]
+            photo = Photo(
+                user_id=current_user.id,
+                title=title[:255],
+                description=description[:4000],
+                image_url=uploaded["url"],
+                album_id=None,
+                is_published=True,
+            )
+            db.add(photo)
+            db.commit()
+            db.refresh(photo)
+            imported.append(photo_response(photo))
+        except Exception as exc:
+            db.rollback()
+            if uploaded:
+                delete_from_supabase(uploaded.get("path") or uploaded.get("url"))
+            print("Wikimedia image import skipped:", file_title, str(exc))
+            skipped += 1
+
+    return {
+        "message": f"Imported and published {len(imported)} free image(s).",
+        "imported_count": len(imported),
+        "skipped_count": skipped,
+        "photos": imported,
+    }
 
 
 # UPDATE PHOTO DETAILS
