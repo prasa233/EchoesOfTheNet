@@ -708,3 +708,133 @@
     animation: none !important;
   }
 }
+
+
+/* ECHOES OF THE NET — REFINED CINEMATIC AURORA BACKGROUND */
+.auth-page {
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  overflow: hidden;
+  background-color: #070914 !important;
+  background-image:
+    radial-gradient(ellipse at 50% 115%, rgba(255, 49, 88, .17), transparent 48%),
+    radial-gradient(ellipse at 8% 18%, rgba(72, 91, 210, .28), transparent 38%),
+    radial-gradient(ellipse at 92% 24%, rgba(0, 196, 190, .19), transparent 36%),
+    radial-gradient(circle at 50% 50%, rgba(25, 30, 64, .35), transparent 62%),
+    linear-gradient(135deg, #050711 0%, #10162b 48%, #090b18 100%) !important;
+  background-size: cover !important;
+  animation: eonAuroraShift 20s ease-in-out infinite alternate;
+}
+
+.auth-page::before {
+  z-index: 0 !important;
+  inset: -35% -15% auto auto !important;
+  width: min(78vw, 850px) !important;
+  height: min(78vw, 850px) !important;
+  border-radius: 50% !important;
+  filter: blur(55px) !important;
+  opacity: .52 !important;
+  background:
+    radial-gradient(ellipse at 35% 40%, rgba(69, 105, 255, .34), transparent 48%),
+    radial-gradient(ellipse at 70% 62%, rgba(0, 211, 190, .23), transparent 48%) !important;
+  animation: eonAuroraFloat 22s ease-in-out infinite alternate !important;
+  pointer-events: none;
+}
+
+.auth-page::after {
+  z-index: 0 !important;
+  inset: auto auto -45% -18% !important;
+  width: min(72vw, 760px) !important;
+  height: min(72vw, 760px) !important;
+  border-radius: 50% !important;
+  filter: blur(65px) !important;
+  opacity: .48 !important;
+  background:
+    radial-gradient(ellipse at 45% 45%, rgba(255, 49, 88, .27), transparent 52%),
+    radial-gradient(ellipse at 70% 35%, rgba(132, 75, 255, .23), transparent 54%) !important;
+  animation: eonAuroraFloat 26s ease-in-out -8s infinite alternate-reverse !important;
+  pointer-events: none;
+}
+
+.auth-card {
+  z-index: 1 !important;
+  border: 1px solid rgba(180, 198, 255, .2) !important;
+  border-radius: 25px !important;
+  background: linear-gradient(145deg, rgba(13, 18, 39, .91), rgba(7, 10, 25, .94)) !important;
+  box-shadow:
+    0 30px 90px rgba(0, 0, 0, .58),
+    0 0 55px rgba(82, 105, 220, .12),
+    inset 0 1px 0 rgba(255, 255, 255, .09) !important;
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+}
+
+.auth-card::before {
+  background: linear-gradient(90deg, transparent, rgba(104, 190, 255, .75), rgba(255, 91, 145, .7), transparent) !important;
+}
+
+.auth-card h1 {
+  color: #ff527d !important;
+  text-shadow: 0 0 24px rgba(255, 65, 120, .26) !important;
+}
+
+.auth-card h1 span {
+  color: #f4f6ff !important;
+}
+
+.tabs button.active,
+.submit-btn {
+  background: linear-gradient(105deg, #ff426f 0%, #a84cff 52%, #3979ff 100%) !important;
+}
+
+.submit-btn {
+  box-shadow: 0 8px 26px rgba(130, 75, 255, .23) !important;
+}
+
+.submit-btn:hover:not(:disabled) {
+  box-shadow: 0 12px 34px rgba(130, 75, 255, .36) !important;
+}
+
+.auth-card form > input,
+.password-field input {
+  background: rgba(4, 8, 22, .78) !important;
+  border-color: rgba(173, 190, 235, .2) !important;
+}
+
+.auth-card input:focus {
+  border-color: rgba(115, 159, 255, .9) !important;
+  box-shadow: 0 0 0 3px rgba(89, 132, 255, .14), 0 0 20px rgba(89, 132, 255, .12) !important;
+}
+
+.text-btn,
+.password-field button {
+  color: #9ebaff !important;
+}
+
+@keyframes eonAuroraShift {
+  from { background-position: 0% 50%; filter: saturate(.92) brightness(.94); }
+  to { background-position: 100% 50%; filter: saturate(1.12) brightness(1.06); }
+}
+
+@keyframes eonAuroraFloat {
+  from { transform: translate3d(-2%, -1%, 0) scale(.94) rotate(-5deg); }
+  to { transform: translate3d(3%, 3%, 0) scale(1.08) rotate(7deg); }
+}
+
+@media (max-width: 600px) {
+  .auth-page {
+    background-attachment: scroll !important;
+  }
+  .auth-card {
+    border-radius: 20px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-page,
+  .auth-page::before,
+  .auth-page::after {
+    animation: none !important;
+  }
+}
