@@ -579,22 +579,132 @@
   }
 }
 
-/* Real cinematic login background image */
+
+
+/* ECHOES OF THE NET — PONGAL FESTIVAL CSS BACKGROUND */
 .auth-page {
+  background-color: #2b100c !important;
   background-image:
-    linear-gradient(
-      rgba(3, 4, 16, 0.28),
-      rgba(3, 4, 16, 0.48)
-    ),
-    url("/images/login-cinematic.png") !important;
-  background-position: center center !important;
+    radial-gradient(ellipse at 50% 0%, rgba(255, 211, 125, .30), transparent 34%),
+    radial-gradient(circle at 8% 78%, rgba(209, 66, 42, .24), transparent 28%),
+    radial-gradient(circle at 92% 75%, rgba(255, 174, 67, .20), transparent 30%),
+    repeating-radial-gradient(circle at 50% 50%, transparent 0 38px, rgba(255, 218, 150, .055) 39px 40px, transparent 41px 78px),
+    linear-gradient(135deg, #24100c 0%, #592417 48%, #28100e 100%) !important;
+  background-position: center !important;
   background-repeat: no-repeat !important;
   background-size: cover !important;
+  animation: pongalFestivalGlow 12s ease-in-out infinite alternate;
 }
 
-@media (max-width: 768px) {
+/* Festive sunrise glow and kolam-inspired decorative rings */
+.auth-page::before {
+  z-index: 0 !important;
+  top: -28% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: min(68vw, 650px) !important;
+  height: min(68vw, 650px) !important;
+  transform: translateX(-50%);
+  border-radius: 50% !important;
+  filter: none !important;
+  opacity: .55 !important;
+  background:
+    radial-gradient(circle, rgba(255, 226, 160, .95) 0 2px, transparent 3px),
+    repeating-conic-gradient(from 0deg, rgba(255, 205, 112, .55) 0deg 1deg, transparent 1deg 13deg),
+    radial-gradient(circle, rgba(255, 165, 65, .24), transparent 68%) !important;
+  -webkit-mask-image: radial-gradient(circle, #000 0 42%, transparent 72%);
+  mask-image: radial-gradient(circle, #000 0 42%, transparent 72%);
+  animation: pongalSunRays 18s linear infinite !important;
+}
+
+.auth-page::after {
+  z-index: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  top: auto !important;
+  width: 100% !important;
+  height: 30% !important;
+  border-radius: 0 !important;
+  filter: none !important;
+  opacity: .7 !important;
+  background:
+    radial-gradient(ellipse at 50% 100%, rgba(255, 190, 91, .23), transparent 70%),
+    repeating-linear-gradient(90deg, transparent 0 48px, rgba(255, 220, 160, .07) 49px 50px, transparent 51px 98px) !important;
+  -webkit-mask-image: linear-gradient(to top, #000, transparent);
+  mask-image: linear-gradient(to top, #000, transparent);
+  animation: none !important;
+}
+
+.auth-card {
+  z-index: 1 !important;
+  border-color: rgba(255, 211, 125, .42) !important;
+  background: linear-gradient(145deg, rgba(48, 21, 17, .94), rgba(27, 14, 15, .94)) !important;
+  box-shadow:
+    0 28px 90px rgba(0, 0, 0, .62),
+    0 0 38px rgba(255, 174, 67, .13),
+    inset 0 1px 0 rgba(255, 236, 190, .12) !important;
+}
+
+.auth-card h1 {
+  color: #ffc45c !important;
+  text-shadow: 0 0 18px rgba(255, 190, 80, .28) !important;
+}
+
+.auth-card h1 span {
+  color: #fff8e9 !important;
+}
+
+.tabs button.active,
+.submit-btn {
+  background: linear-gradient(110deg, #a92e24, #e16b28, #f0b84d) !important;
+  color: #fff !important;
+}
+
+.auth-card form > input,
+.password-field input {
+  background: rgba(24, 12, 12, .88) !important;
+  border-color: rgba(255, 218, 165, .24) !important;
+}
+
+.auth-card input:focus {
+  border-color: #ffc45c !important;
+  box-shadow: 0 0 0 3px rgba(255, 196, 92, .14) !important;
+}
+
+.text-btn,
+.password-field button {
+  color: #ffd17a !important;
+}
+
+.submit-btn:hover:not(:disabled) {
+  box-shadow: 0 10px 30px rgba(235, 133, 48, .32) !important;
+}
+
+@keyframes pongalFestivalGlow {
+  from { filter: saturate(.94) brightness(.94); }
+  to { filter: saturate(1.12) brightness(1.06); }
+}
+
+@keyframes pongalSunRays {
+  from { transform: translateX(-50%) rotate(0deg); }
+  to { transform: translateX(-50%) rotate(360deg); }
+}
+
+@media (max-width: 600px) {
   .auth-page {
-    background-attachment: scroll;
+    background-attachment: scroll !important;
+    padding: 20px 14px;
+  }
+  .auth-card {
+    padding: 32px 22px;
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .auth-page,
+  .auth-page::before {
+    animation: none !important;
+  }
+}
