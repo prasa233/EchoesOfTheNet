@@ -53,6 +53,7 @@ import {
 
 import "./Home.css";
 import Notifications from "./Notifications";
+import ContentFeedback from "../components/ContentFeedback";
 import ShortVideos from "./ShortVideos"; 
 import AdminDashboard from "./AdminDashboard";
 import Photos from "./Photos";
