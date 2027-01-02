@@ -104,7 +104,8 @@ def create_movie(
     movie = Movie(
         title=data.title.strip(),
         description=data.description,
-        poster_url=(find_free_poster(data.title, 'movie', data.release_year)\n                    or create_cinematic_poster(data.title, 'movie', data.release_year)),
+        poster_url=(find_free_poster(data.title, 'movie', data.release_year)
+                    or create_cinematic_poster(data.title, 'movie', data.release_year)),
         video_url=data.video_url,
         release_year=data.release_year,
         language_id=data.language_id,
@@ -1425,7 +1426,10 @@ def admin_create_web_series(
     )
 
     series_data = data.model_dump()
-    series_data['poster_url'] = (\n        find_free_poster(data.title, 'series')\n        or create_cinematic_poster(data.title, 'series')\n    )
+    series_data['poster_url'] = (
+        find_free_poster(data.title, 'series')
+        or create_cinematic_poster(data.title, 'series')
+    )
     item = WebSeries(**series_data)
 
     db.add(item)
