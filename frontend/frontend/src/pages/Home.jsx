@@ -586,8 +586,6 @@ const getYouTubeVideoId = (url) => {
           ...formatMovie(movie),
           recommendation_reason:
             movie.recommendation_reason || "Recommended for you",
-          average_rating: Number(movie.average_rating || 0),
-          total_ratings: Number(movie.total_ratings || 0)
         }))
       );
     } catch (error) {
@@ -1457,7 +1455,6 @@ const featuredSeries =
     setSelectedMovie(null);
     setDetailLoading(false);
     setRatingsData(null);
-    setReviewsData([]);
   };
   const youtubeVideoId = getYouTubeVideoId(playerMovie?.video_url);
 
