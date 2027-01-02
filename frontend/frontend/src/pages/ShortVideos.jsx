@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 
 import "./ShortVideos.css";
-import ContentFeedback from "../components/ContentFeedback";
 import { SERVER_URL } from "../config";
 
 const LANGUAGES = [
@@ -731,7 +730,6 @@ useEffect(() => {
                 </div>
               </div>
 
-              <ContentFeedback contentType="short_video" contentId={video.id} token={token} />
               <button
                 className="short-mute-btn"
                 type="button"
