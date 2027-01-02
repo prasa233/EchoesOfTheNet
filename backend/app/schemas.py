@@ -43,14 +43,6 @@ class MovieCreate(BaseModel):
     is_published: bool = False
 
 
-class MovieRatingCreate(BaseModel):
-    rating: int = Field(ge=1, le=5)
-
-
-class MovieReviewCreate(BaseModel):
-    review_text: str = Field(min_length=1, max_length=2000)
-
-
 class WatchProgressCreate(BaseModel):
     movie_id: int = Field(gt=0)
     progress_seconds: int = Field(ge=0)
@@ -129,10 +121,6 @@ class NotificationResponse(BaseModel):
 # ========================================
 # PHASE 7 - REELS SCHEMAS
 # ========================================
-
-class ReelCommentCreate(BaseModel):
-    comment_text: str = Field(min_length=1, max_length=1000)
-
 
 class ReelCreate(BaseModel):
     title: str = Field(min_length=1, max_length=255)
