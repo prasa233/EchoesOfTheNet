@@ -13,7 +13,6 @@ from app.models import (
     Video,
     User,
     ReelLike,
-    ReelComment,
     ReelShare
 )
 from app.schemas import ShortVideoCreate
@@ -386,10 +385,6 @@ def delete_short_video(
     try:
         db.query(ReelLike).filter(
             ReelLike.video_id == video_id
-        ).delete(synchronize_session=False)
-
-        db.query(ReelComment).filter(
-            ReelComment.video_id == video_id
         ).delete(synchronize_session=False)
 
         db.query(ReelShare).filter(
