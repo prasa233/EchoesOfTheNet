@@ -85,6 +85,7 @@ const [movieFilters, setMovieFilters] = useState({
 const [newMovie, setNewMovie] = useState({
   title: "",
   description: "",
+  poster_url: "",
   video_url: "",
   release_year: "",
   language_id: "",
@@ -834,10 +835,16 @@ if (!validateFile(file, maxSize)) return;
                   </select>
                 </div>
 
-                <p className="movie-create-hint full-width">
-                  Poster images are searched automatically from free Wikimedia Commons media.
-                  If no reusable match is found, the movie can still be created.
-                </p>
+                <div className="movie-create-field full-width">
+                  <label>Poster Image URL (Optional)</label>
+                  <input
+                    type="url"
+                    placeholder="https://example.com/movie-poster.jpg"
+                    value={newMovie.poster_url}
+                    onChange={(e) => setNewMovie({ ...newMovie, poster_url: e.target.value })}
+                  />
+                  <small>Paste an image URL to use your own poster. Leave blank for automatic free poster lookup and cinematic fallback.</small>
+                </div>
 
                 <div className="movie-create-field full-width">
                   <label>Full Movie Video URL</label>
