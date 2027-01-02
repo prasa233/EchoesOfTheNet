@@ -838,3 +838,130 @@
     animation: none !important;
   }
 }
+
+
+/* ECHOES CINEMA EXPERIENCE — NEON MOVIE-THEATRE BACKDROP */
+.auth-page {
+  background-color: #050711 !important;
+  background-image:
+    /* soft cinema spotlights */
+    conic-gradient(from 205deg at 13% 5%, transparent 0deg, rgba(64, 111, 255, .17) 12deg, transparent 31deg),
+    conic-gradient(from 135deg at 88% 2%, transparent 0deg, rgba(255, 45, 112, .16) 13deg, transparent 34deg),
+    /* distant screen glow */
+    radial-gradient(ellipse at 50% 42%, rgba(65, 86, 155, .23), transparent 42%),
+    radial-gradient(ellipse at 50% 105%, rgba(255, 43, 92, .18), transparent 48%),
+    /* film-reel inspired rings on the sides */
+    radial-gradient(circle at 7% 48%, transparent 0 58px, rgba(118, 145, 220, .12) 60px 62px, transparent 64px 86px, rgba(118, 145, 220, .08) 88px 90px, transparent 92px),
+    radial-gradient(circle at 93% 48%, transparent 0 58px, rgba(255, 90, 140, .12) 60px 62px, transparent 64px 86px, rgba(255, 90, 140, .08) 88px 90px, transparent 92px),
+    linear-gradient(180deg, #080d1c 0%, #10142a 52%, #080914 100%) !important;
+  background-size: cover !important;
+  animation: eonCinemaLights 18s ease-in-out infinite alternate !important;
+}
+
+.auth-page::before {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0 !important;
+  filter: none !important;
+  opacity: .52 !important;
+  background:
+    /* tiny theatre lights */
+    radial-gradient(circle at 8% 17%, rgba(105, 166, 255, .85) 0 1px, transparent 3px),
+    radial-gradient(circle at 92% 20%, rgba(255, 94, 145, .8) 0 1px, transparent 3px),
+    radial-gradient(circle at 16% 82%, rgba(105, 166, 255, .65) 0 1px, transparent 3px),
+    radial-gradient(circle at 86% 78%, rgba(255, 94, 145, .65) 0 1px, transparent 3px),
+    linear-gradient(115deg, transparent 0 35%, rgba(85, 119, 255, .045) 48%, transparent 60%),
+    linear-gradient(245deg, transparent 0 36%, rgba(255, 67, 122, .045) 49%, transparent 62%) !important;
+  animation: eonCinemaSweep 16s ease-in-out infinite alternate !important;
+  pointer-events: none;
+}
+
+.auth-page::after {
+  inset: auto 0 0 !important;
+  width: 100% !important;
+  height: 22% !important;
+  border-radius: 0 !important;
+  filter: none !important;
+  opacity: .55 !important;
+  background:
+    linear-gradient(to top, rgba(2, 4, 12, .78), transparent),
+    repeating-linear-gradient(90deg, transparent 0 7%, rgba(151, 168, 225, .09) 7.1% 7.25%, transparent 7.4% 14%) !important;
+  -webkit-mask-image: linear-gradient(to top, #000, transparent);
+  mask-image: linear-gradient(to top, #000, transparent);
+  animation: none !important;
+  pointer-events: none;
+}
+
+.auth-card {
+  border: 1px solid rgba(153, 177, 255, .27) !important;
+  background: linear-gradient(145deg, rgba(11, 16, 36, .84), rgba(7, 9, 24, .91)) !important;
+  box-shadow:
+    0 32px 100px rgba(0, 0, 0, .66),
+    0 0 55px rgba(70, 105, 255, .16),
+    0 0 38px rgba(255, 49, 110, .10),
+    inset 0 1px 0 rgba(255, 255, 255, .12) !important;
+  backdrop-filter: blur(28px) saturate(130%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(130%) !important;
+}
+
+.auth-card::before {
+  height: 2px !important;
+  background: linear-gradient(90deg, transparent, #4c8dff, #ff4f91, transparent) !important;
+  opacity: .9;
+}
+
+.auth-card h1 {
+  color: #ff4d83 !important;
+  text-shadow: 0 0 22px rgba(255, 57, 120, .38) !important;
+}
+
+.auth-card h1 span {
+  color: #f4f6ff !important;
+}
+
+.tabs button.active,
+.submit-btn {
+  background: linear-gradient(105deg, #ff315f, #b13fff 55%, #397dff) !important;
+}
+
+.auth-card form > input,
+.password-field input {
+  background: rgba(3, 7, 20, .78) !important;
+  border-color: rgba(158, 179, 239, .24) !important;
+}
+
+.auth-card input:focus {
+  border-color: #6da4ff !important;
+  box-shadow: 0 0 0 3px rgba(83, 139, 255, .15), 0 0 20px rgba(83, 139, 255, .16) !important;
+}
+
+@keyframes eonCinemaLights {
+  from { background-position: 0% 0%, 100% 0%, 50% 42%, 50% 100%, 7% 48%, 93% 48%, 50% 50%; filter: brightness(.92) saturate(.96); }
+  to { background-position: 4% 4%, 96% 3%, 52% 45%, 50% 100%, 9% 46%, 91% 50%, 50% 50%; filter: brightness(1.08) saturate(1.15); }
+}
+
+@keyframes eonCinemaSweep {
+  from { opacity: .28; }
+  to { opacity: .65; }
+}
+
+@media (max-width: 600px) {
+  .auth-page {
+    background-attachment: scroll !important;
+  }
+  .auth-page::before {
+    opacity: .28 !important;
+  }
+  .auth-card {
+    backdrop-filter: blur(20px) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-page,
+  .auth-page::before {
+    animation: none !important;
+  }
+}
