@@ -18,6 +18,7 @@ from app.models import (
 )
 from app.auth.routes import get_current_admin
 from app.services.movie_sync import refresh_existing_movies
+from app.services.free_movie_import import import_free_movies
 from app.routes.analytics import ensure_analytics_table
 
 
@@ -164,7 +165,8 @@ def run_manual_movie_sync(
     settings = get_or_create_movie_sync_settings(db)
 
     try:
-        result = refresh_existing_movies(db, commit=False)
+        metadata_result = refresh_existing_movies(db, commit=False)
+        import_result = import_free_movies(db)
 
         now = datetime.now(timezone.utc)
         settings.last_synced_at = now
@@ -177,8 +179,14 @@ def run_manual_movie_sync(
         db.commit()
 
         return {
-            "message": "Manual movie metadata sync completed.",
-            "result": result,
+            "message": (
+                "Free movie import completed. "
+                f"Published {import_result['imported']} new verified public-domain/CC0 movies."
+            ),
+            "result": {
+                "metadata_sync": metadata_result,
+                "free_movie_import": import_result,
+            },
             "last_synced_at": settings.last_synced_at,
             "next_sync_at": settings.next_sync_at,
         }
