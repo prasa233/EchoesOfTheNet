@@ -157,48 +157,6 @@ export const filterMovies = async (
 };
 
 // ==============================
-// MOVIE RATINGS
-// ==============================
-
-export const submitMovieRating = async (movieId, rating, token) => {
-  const response = await api.post(
-    `/movies/${movieId}/rating`,
-    { rating },
-    authConfig(token)
-  );
-
-  return response.data;
-};
-
-export const getMovieRatings = async (movieId) => {
-  const response = await api.get(`/movies/${movieId}/ratings`);
-  return response.data;
-};
-
-// ==============================
-// MOVIE REVIEWS
-// ==============================
-
-export const submitMovieReview = async (
-  movieId,
-  reviewText,
-  token
-) => {
-  const response = await api.post(
-    `/movies/${movieId}/review`,
-    { review_text: reviewText },
-    authConfig(token)
-  );
-
-  return response.data;
-};
-
-export const getMovieReviews = async (movieId) => {
-  const response = await api.get(`/movies/${movieId}/reviews`);
-  return response.data;
-};
-
-// ==============================
 // WATCHLIST / MY LIST
 // ==============================
 
@@ -492,28 +450,6 @@ export const toggleReelLike = async (reelId, token) => {
   const response = await api.post(
     `/reels/${reelId}/like`,
     {},
-    authConfig(token)
-  );
-  return response.data;
-};
-
-// Get reel comments
-export const getReelComments = async (reelId) => {
-  const response = await api.get(
-    `/reels/${reelId}/comments`
-  );
-  return response.data;
-};
-
-// Add a comment
-export const addReelComment = async (
-  reelId,
-  commentText,
-  token
-) => {
-  const response = await api.post(
-    `/reels/${reelId}/comments`,
-    { comment_text: commentText },
     authConfig(token)
   );
   return response.data;
@@ -1099,36 +1035,3 @@ export const deleteAdminEpisode = async (episodeId, token) => {
 
 export default api;
 
-
-// ========================================
-// SHARED REVIEWS AND COMMENTS
-// ========================================
-export const getContentFeedback = async (contentType, contentId) => {
-  const response = await api.get("/feedback/", {
-    params: { content_type: contentType, content_id: contentId }
-  });
-  return response.data;
-};
-
-export const createContentFeedback = async (payload, token) => {
-  const response = await api.post("/feedback/", payload, authConfig(token));
-  return response.data;
-};
-
-export const updateContentFeedback = async (feedbackId, payload, token) => {
-  const response = await api.put(`/feedback/${feedbackId}`, payload, authConfig(token));
-  return response.data;
-};
-
-export const deleteContentFeedback = async (feedbackId, token) => {
-  const response = await api.delete(`/feedback/${feedbackId}`, authConfig(token));
-  return response.data;
-};
-
-export const getAllContentFeedbackAdmin = async (token, contentType = "") => {
-  const response = await api.get("/feedback/admin/all", {
-    params: contentType ? { content_type: contentType } : {},
-    ...authConfig(token)
-  });
-  return response.data;
-};
