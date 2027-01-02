@@ -1424,7 +1424,9 @@ def admin_create_web_series(
         db, data.language_id, data.category_id
     )
 
-    series_data = data.model_dump()\n    series_data['poster_url'] = find_free_poster(data.title, 'series')\n    item = WebSeries(**series_data)
+    series_data = data.model_dump()
+    series_data['poster_url'] = find_free_poster(data.title, 'series')
+    item = WebSeries(**series_data)
 
     db.add(item)
     db.commit()
