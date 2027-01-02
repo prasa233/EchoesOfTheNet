@@ -10,14 +10,11 @@ from app.models import (
     Episode,
     Video,
     WatchHistory,
-    MovieRating,
-    MovieReview,
     Watchlist,
     Notification,
     Subtitle,
     Music,
     MusicCatalog,
-    ContentFeedback
 )
 
 Base.metadata.create_all(bind=engine)
