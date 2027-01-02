@@ -16,7 +16,8 @@ from app.models import (
     Notification,
     Subtitle,
     Music,
-    MusicCatalog
+    MusicCatalog,
+    ContentFeedback
 )
 
 Base.metadata.create_all(bind=engine)
