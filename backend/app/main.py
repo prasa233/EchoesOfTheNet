@@ -44,7 +44,12 @@ load_dotenv()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Create newly introduced tables safely without deleting existing data.
+    # Permanently remove legacy review and comment data and tables.
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE IF EXISTS content_feedback CASCADE"))
+        connection.execute(text("DROP TABLE IF EXISTS movie_reviews CASCADE"))
+        connection.execute(text("DROP TABLE IF EXISTS movie_ratings CASCADE"))
+        connection.execute(text("DROP TABLE IF EXISTS reel_comments CASCADE"))
     start_movie_scheduler()
 
     try:
