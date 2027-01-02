@@ -2761,6 +2761,8 @@ src={
               </div>
             )}
 
+            {selectedMovie.id && <ContentFeedback contentType="movie" contentId={selectedMovie.id} token={localStorage.getItem("access_token") || localStorage.getItem("token")} />}
+
             {notice && <p className="error-message">{notice}</p>}
 
             {selectedMovie.video_url && (
