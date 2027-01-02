@@ -12,7 +12,8 @@ import {
   Upload,
   Clock,
   Save,
-  Play
+  Play,
+  Trash2
 } from "lucide-react";
 
 import {
@@ -28,7 +29,8 @@ import {
   deleteMovie,
   getWebsiteAnalytics,
   getWebsiteVisitors,
-  getAdminUsersOverview
+  getAdminUsersOverview,
+  deleteAdminUser
 } from "../services/api";
 
 import "./AdminDashboard.css";
@@ -108,6 +110,35 @@ const [movieCreateError, setMovieCreateError] = useState("");
       setPlatformUsersLoading(false);
     }
   };
+  const [deletingUserId, setDeletingUserId] = useState(null);
+
+  const handleDeleteUser = async (account) => {
+    if (!account?.id) return;
+    if (account.role === "admin") {
+      setPlatformUsersError("Admin accounts cannot be deleted from this screen.");
+      return;
+    }
+    const confirmed = window.confirm(
+      `Permanently delete the account for ${account.username} (${account.email})? This also deletes their account-linked records and cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setDeletingUserId(account.id);
+    setPlatformUsersError("");
+    try {
+      const token = getToken();
+      if (!token) throw new Error("Please login again.");
+      await deleteAdminUser(account.id, token);
+      await Promise.all([loadPlatformUsers(), loadDashboard()]);
+    } catch (err) {
+      setPlatformUsersError(
+        err.response?.data?.detail || err.message || "Unable to delete this user."
+      );
+    } finally {
+      setDeletingUserId(null);
+    }
+  };
+
   const loadVisitorAccounts = async (days = analyticsDays) => {
     setVisitorAccountsLoading(true);
     setVisitorAccountsError("");
@@ -645,10 +676,10 @@ if (!validateFile(file, maxSize)) return;
             </div>
             <div className="admin-analytics-table-wrap">
               <table className="admin-analytics-table admin-platform-users-table">
-                <thead><tr><th>User Name</th><th>Email Address</th><th>Role</th><th>Account Status</th><th>Registered</th></tr></thead>
-                <tbody>{(platformUsers?.users || []).map((account) => <tr key={account.id}><td>{account.username}</td><td>{account.email}</td><td>{account.role}</td><td><span className={account.is_active ? "admin-account-status is-active" : "admin-account-status is-inactive"}>{account.is_active ? "Active" : "Inactive"}</span></td><td>{account.registered_at ? new Date(account.registered_at).toLocaleDateString() : "—"}</td></tr>)}
-                  {!platformUsersLoading && (platformUsers?.users || []).length === 0 && <tr><td colSpan={5}>No registered accounts found.</td></tr>}
-                  {platformUsersLoading && <tr><td colSpan={5}>Loading registered accounts...</td></tr>}</tbody>
+                <thead><tr><th>User Name</th><th>Email Address</th><th>Role</th><th>Account Status</th><th>Registered</th><th>Action</th></tr></thead>
+                <tbody>{(platformUsers?.users || []).map((account) => <tr key={account.id}><td>{account.username}</td><td>{account.email}</td><td>{account.role}</td><td><span className={account.is_active ? "admin-account-status is-active" : "admin-account-status is-inactive"}>{account.is_active ? "Active" : "Inactive"}</span></td><td>{account.registered_at ? new Date(account.registered_at).toLocaleDateString() : "—"}</td><td>{account.role === "admin" ? <span className="admin-protected-label">Protected</span> : <button type="button" className="admin-delete-user-btn" onClick={() => handleDeleteUser(account)} disabled={deletingUserId === account.id}>{deletingUserId === account.id ? "Deleting..." : <><Trash2 size={14} /> Delete</>}</button>}</td></tr>)}
+                  {!platformUsersLoading && (platformUsers?.users || []).length === 0 && <tr><td colSpan={6}>No registered accounts found.</td></tr>}
+                  {platformUsersLoading && <tr><td colSpan={6}>Loading registered accounts...</td></tr>}</tbody>
               </table>
             </div>
           </div>
