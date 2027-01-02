@@ -704,3 +704,17 @@
 .photos-page .photos-delete-button {border-radius:10px;transition:.2s ease;}
 .photos-page .photos-delete-button:hover:not(:disabled) {transform:translateY(-1px);}
 .photos-page button:focus-visible {outline:3px solid rgba(244,114,182,.58);outline-offset:3px;}
+
+
+/* Free AI Photo Studio controls and live prompt preview */
+.photos-style-select { cursor: pointer; color-scheme: dark; }
+.photos-style-description { margin-top: -6px; color: #c4a4df; font-size: 11px; line-height: 1.5; }
+.photos-prompt-counter { display: flex; justify-content: space-between; gap: 10px; color: #9992aa; font-size: 10px; line-height: 1.5; }
+.photos-prompt-counter span:last-child { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.photos-ai-preview { padding: 13px; border: 1px solid rgba(192,132,252,.28); border-radius: 11px; background: linear-gradient(145deg,rgba(88,28,135,.18),rgba(30,20,42,.5)); }
+.photos-ai-preview-label { display: block; margin-bottom: 6px; color: #c084fc; font-size: 9px; font-weight: 800; letter-spacing: 1.4px; }
+.photos-ai-preview strong { color: #fff; font-size: 13px; }
+.photos-ai-preview p { max-height: 92px; overflow: auto; margin: 7px 0 0; color: #c9c2d2; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
+.photos-ai-card { grid-column: span 2; }
+@media (max-width: 1000px) { .photos-ai-card { grid-column: 1 / -1; } }
+@media (max-width: 650px) { .photos-ai-card { grid-column: auto; } .photos-prompt-counter { align-items: flex-start; } }
