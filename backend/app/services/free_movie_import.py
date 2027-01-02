@@ -159,9 +159,11 @@ def import_free_movies(db, limit=MAX_IMPORT_PER_RUN):
                 result["skipped"] += 1
                 continue
 
-            # Rights statements that contradict or qualify the licence are not auto-published.
             rights = str(_first(metadata.get("rights")) or "").strip().lower()
-            if any(word in rights for word in ("all rights reserved", "permission required", "copyrighted")):
+            if any(
+                word in rights
+                for word in ("all rights reserved", "permission required", "copyrighted")
+            ):
                 result["skipped"] += 1
                 continue
 
@@ -175,35 +177,39 @@ def import_free_movies(db, limit=MAX_IMPORT_PER_RUN):
             if len(description) > 1800:
                 description = description[:1800].rsplit(" ", 1)[0] + "…"
 
-            archive_page = f"https://archive.org/details/{quote(identifier, safe='')}"
+            encoded_id = quote(identifier, safe="")
+            archive_page = f"https://archive.org/details/{encoded_id}"
             video_url = (
-                f"https://archive.org/download/{quote(identifier, safe='')}/"
+                f"https://archive.org/download/{encoded_id}/"
                 f"{quote(filename, safe='/')}"
             )
-            poster_url = f"https://archive.org/services/img/{quote(identifier, safe='')}"
+            poster_url = f"https://archive.org/services/img/{encoded_id}"
             attribution = (
                 f"\n\nSource: Internet Archive ({archive_page})"
                 f"\nLicence: {license_url}"
             )
-            movie = Movie(
-                title=title[:255],
-                description=(description + attribution).strip(),
-                poster_url=poster_url,
-                video_url=video_url,
-                release_year=year,
-                language_id=_language_id(db, metadata.get("language")),
-                category_id=None,
-                is_published=True,
-            )
-            db.add(movie)
-            db.flush()
-            db.add(MovieExternalMetadata(
-                movie_id=movie.id,
-                provider="internet_archive",
-                external_id=identifier,
-                last_synced_at=datetime.utcnow(),
-            ))
-            db.flush()
+
+            # A savepoint keeps one bad record from rolling back earlier imports.
+            with db.begin_nested():
+                movie = Movie(
+                    title=title[:255],
+                    description=(description + attribution).strip(),
+                    poster_url=poster_url,
+                    video_url=video_url,
+                    release_year=year,
+                    language_id=_language_id(db, metadata.get("language")),
+                    category_id=None,
+                    is_published=True,
+                )
+                db.add(movie)
+                db.flush()
+                db.add(MovieExternalMetadata(
+                    movie_id=movie.id,
+                    provider="internet_archive",
+                    external_id=identifier,
+                    last_synced_at=datetime.utcnow(),
+                ))
+                db.flush()
 
             result["imported"] += 1
             result["published"].append({
@@ -217,16 +223,8 @@ def import_free_movies(db, limit=MAX_IMPORT_PER_RUN):
             result["skipped"] += 1
             result["errors"].append(f"{identifier}: {exc}")
         except Exception as exc:
-            # Keep one malformed Archive item from aborting the whole import.
             result["skipped"] += 1
             result["errors"].append(f"{identifier}: {exc}")
-            db.rollback()
-            # Restore already-imported entries from this run after a per-item rollback.
-            for published in result["published"]:
-                existing_movie = db.query(Movie).filter(Movie.id == published["id"]).first()
-                if existing_movie is None:
-                    result["published"].remove(published)
-                    result["imported"] = max(0, result["imported"] - 1)
 
     try:
         db.commit()
