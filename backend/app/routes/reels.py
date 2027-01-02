@@ -22,13 +22,12 @@ from sqlalchemy.orm import Session
 from app.auth.routes import get_current_user
 from app.database import get_db
 from app.models import (
-    ReelComment,
     ReelLike,
     ReelShare,
     User,
     Video,
 )
-from app.schemas import ReelCommentCreate, ReelCreate, ReelUpdate
+from app.schemas import ReelCreate, ReelUpdate
 from app.storage.video_storage import save_video_upload
 from app.storage.upload_paths import get_upload_dir
 
@@ -214,10 +213,6 @@ def get_reels(db: Session = Depends(get_db)):
             ReelLike.video_id == reel.id
         ).count()
 
-        comments = db.query(ReelComment).filter(
-            ReelComment.video_id == reel.id
-        ).count()
-
         result.append({
             "id": reel.id,
             "user_id": reel.user_id,
@@ -229,7 +224,6 @@ def get_reels(db: Session = Depends(get_db)):
             "thumbnail_url": reel.thumbnail_url,
             "views": reel.views,
             "likes_count": likes,
-            "comments_count": comments,
             "created_at": reel.created_at
         })
 
@@ -603,10 +597,6 @@ def delete_reel(
         ReelLike.video_id == video_id
     ).delete(synchronize_session=False)
 
-    db.query(ReelComment).filter(
-        ReelComment.video_id == video_id
-    ).delete(synchronize_session=False)
-
     db.query(ReelShare).filter(
         ReelShare.video_id == video_id
     ).delete(synchronize_session=False)
@@ -637,73 +627,7 @@ def delete_reel(
 
 
 
-# ---------------------------------------------------------
-# GET REEL COMMENTS
-# ---------------------------------------------------------
-
-@router.get("/{video_id}/comments")
-def get_reel_comments(
-    video_id: int,
-    db: Session = Depends(get_db)
-):
-    get_reel_or_404(video_id, db)
-
-    comments = db.query(ReelComment).filter(
-        ReelComment.video_id == video_id
-    ).order_by(ReelComment.created_at.asc()).all()
-
-    result = []
-
-    for comment in comments:
-        user = db.query(User).filter(
-            User.id == comment.user_id
-        ).first()
-
-        result.append({
-            "id": comment.id,
-            "user_id": comment.user_id,
-            "username": user.username if user else "Unknown",
-            "comment_text": comment.comment_text,
-            "created_at": comment.created_at
-        })
-
-    return result
-
-
-# ---------------------------------------------------------
-# ADD REEL COMMENT
-# ---------------------------------------------------------
-
-@router.post("/{video_id}/comments")
-def add_reel_comment(
-    video_id: int,
-    data: ReelCommentCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    get_reel_or_404(video_id, db)
-
-    comment_text = data.comment_text.strip()
-
-    if not comment_text:
-        raise HTTPException(
-            status_code=400,
-            detail="Comment cannot be empty"
-        )
-
-    comment = ReelComment(
-        video_id=video_id,
-        user_id=current_user.id,
-        comment_text=comment_text
-    )
-
-    db.add(comment)
-    db.commit()
-    db.refresh(comment)
-
-    return {
-        "message": "Comment added successfully",
-        "comment_id": comment.id
+d
     }
 
 
