@@ -1098,3 +1098,37 @@ export const deleteAdminEpisode = async (episodeId, token) => {
 // ==============================
 
 export default api;
+
+
+// ========================================
+// SHARED REVIEWS AND COMMENTS
+// ========================================
+export const getContentFeedback = async (contentType, contentId) => {
+  const response = await api.get("/feedback/", {
+    params: { content_type: contentType, content_id: contentId }
+  });
+  return response.data;
+};
+
+export const createContentFeedback = async (payload, token) => {
+  const response = await api.post("/feedback/", payload, authConfig(token));
+  return response.data;
+};
+
+export const updateContentFeedback = async (feedbackId, payload, token) => {
+  const response = await api.put(`/feedback/${feedbackId}`, payload, authConfig(token));
+  return response.data;
+};
+
+export const deleteContentFeedback = async (feedbackId, token) => {
+  const response = await api.delete(`/feedback/${feedbackId}`, authConfig(token));
+  return response.data;
+};
+
+export const getAllContentFeedbackAdmin = async (token, contentType = "") => {
+  const response = await api.get("/feedback/admin/all", {
+    params: contentType ? { content_type: contentType } : {},
+    ...authConfig(token)
+  });
+  return response.data;
+};
