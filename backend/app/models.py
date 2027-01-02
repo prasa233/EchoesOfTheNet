@@ -127,27 +127,6 @@ class WatchHistory(Base):
     watched_at = Column(DateTime(timezone=True), server_default=func.now())
     progress_seconds = Column(Integer, default=0)
 
-# 9. MOVIE RATINGS
-class MovieRating(Base):
-    __tablename__ = "movie_ratings"
-
-    id = Column(Integer, primary_key=True, index=True)
-    movie_id = Column(Integer, ForeignKey("movies.id"))
-    user_id = Column(Integer, ForeignKey("users.id"))
-    rating = Column(Integer, nullable=False)
-
-# 10. MOVIE REVIEWS
-class MovieReview(Base):
-    __tablename__ = "movie_reviews"
-
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    movie_id = Column(Integer, ForeignKey("movies.id"), nullable=False)
-    review_text = Column(Text, nullable=False)
-    created_at = Column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
 # 11. USER WATCHLIST (MY LIST)
 class Watchlist(Base):
     __tablename__ = "watchlists"
@@ -232,25 +211,6 @@ class ReelLike(Base):
         ),
     )
 
-
-# ========================================
-# PHASE 7 - REELS COMMENTS
-# ========================================
-
-class ReelComment(Base):
-    __tablename__ = "reel_comments"
-
-    id = Column(Integer, primary_key=True, index=True)
-    video_id = Column(
-        Integer, ForeignKey("videos.id"), nullable=False
-    )
-    user_id = Column(
-        Integer, ForeignKey("users.id"), nullable=False
-    )
-    comment_text = Column(Text, nullable=False)
-    created_at = Column(
-        DateTime(timezone=True), server_default=func.now()
-    )
 
 
 # ========================================
@@ -521,19 +481,3 @@ class MusicCatalog(Base):
     )
 
 
-# ========================================
-# SHARED CONTENT REVIEWS AND COMMENTS
-# ========================================
-class ContentFeedback(Base):
-    __tablename__ = "content_feedback"
-
-    id = Column(Integer, primary_key=True, index=True)
-    content_type = Column(String(20), nullable=False, index=True)
-    content_id = Column(Integer, nullable=False, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
-    kind = Column(String(10), nullable=False, default="comment")
-    rating = Column(Integer)
-    body = Column(Text, nullable=False)
-    is_hidden = Column(Boolean, nullable=False, default=False, server_default="false")
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
