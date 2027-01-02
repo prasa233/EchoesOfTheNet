@@ -33,6 +33,17 @@ import "./Photos.css";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
+const AI_PHOTO_STYLES = [
+  { value: "photorealistic", label: "Realistic Photo", description: "Natural light and true-to-life details" },
+  { value: "cinematic", label: "Cinematic", description: "Dramatic movie lighting and atmosphere" },
+  { value: "anime", label: "Anime", description: "Detailed Japanese animation artwork" },
+  { value: "3d", label: "3D Render", description: "Polished dimensional digital artwork" },
+  { value: "watercolor", label: "Watercolor", description: "Soft painted textures and colors" },
+  { value: "fantasy", label: "Fantasy Art", description: "Magical worlds and imaginative detail" },
+  { value: "portrait", label: "Professional Portrait", description: "Studio portrait photography" },
+  { value: "nature", label: "Nature Photography", description: "Detailed landscapes and wildlife" },
+];
+
 const ALLOWED_TYPES = [
   "image/jpeg",
   "image/png",
@@ -57,6 +68,7 @@ export default function Photos({ user }) {
   const [uploadFile, setUploadFile] = useState(null);
   const [imageUrl, setImageUrl] = useState("");
   const [aiPrompt, setAiPrompt] = useState("");
+  const [aiStyle, setAiStyle] = useState("photorealistic");
   const [replacementPhotoId, setReplacementPhotoId] = useState(null);
 
   const uploadInputRef = useRef(null);
@@ -286,21 +298,21 @@ export default function Photos({ user }) {
     setSaving(true);
 
     try {
-      await generateGeminiPhoto(prompt, token);
+      await generateGeminiPhoto(prompt, token, aiStyle);
 
       setAiPrompt("");
       setSuccess("AI image generated successfully.");
 
       await loadPhotos();
     } catch (err) {
-      console.error("Gemini image generation error:", err);
+      console.error("Free AI image generation error:", err);
 
       const status = err.response?.status;
 
       if (status === 429 || status === 503) {
         setError(
-          "Free AI image generation quota is currently unavailable. " +
-          "Please try again after the quota resets. " +
+          "The free image generator is busy or rate-limited. " +
+          "Please wait a little and try again. " +
           "You can still upload photos or add image URLs."
         );
       } else {
@@ -595,36 +607,58 @@ export default function Photos({ user }) {
             </form>
           </div>
 
-          {/* Gemini AI */}
+          {/* Free AI photo studio */}
           <div className="photos-create-card photos-ai-card">
             <div className="photos-create-card-icon">
               <Sparkles size={22} />
             </div>
 
-            <h4>Generate with Gemini AI</h4>
-            <p>
-              Describe an image and let Gemini AI create it for your gallery.
-            </p>
+            <h4>Free AI Photo Studio</h4>
+            <p>Choose an art direction, describe your idea, and create a new image for your gallery.</p>
 
             <form onSubmit={handleGenerateAI}>
-              <label
-                className="photos-field-label"
-                htmlFor="photo-ai-prompt"
+              <label className="photos-field-label" htmlFor="photo-ai-style">Choose photo style</label>
+              <select
+                id="photo-ai-style"
+                className="photos-text-input photos-style-select"
+                value={aiStyle}
+                onChange={(event) => setAiStyle(event.target.value)}
               >
-                Image description
-              </label>
+                {AI_PHOTO_STYLES.map((style) => (
+                  <option key={style.value} value={style.value}>{style.label}</option>
+                ))}
+              </select>
 
+              <div className="photos-style-description" aria-live="polite">
+                {AI_PHOTO_STYLES.find((style) => style.value === aiStyle)?.description}
+              </div>
+
+              <label className="photos-field-label" htmlFor="photo-ai-prompt">Describe the photo you want</label>
               <textarea
                 id="photo-ai-prompt"
                 className="photos-text-input photos-prompt-input"
                 value={aiPrompt}
                 onChange={(event) => setAiPrompt(event.target.value)}
-                placeholder="Example: A beautiful sunset over a peaceful beach..."
-                rows={3}
+                placeholder="Example: A majestic white tiger walking through a misty forest at sunrise, detailed fur, natural light..."
+                rows={4}
+                maxLength={800}
               />
 
+              <div className="photos-prompt-counter">
+                <span>Tip: mention the subject, setting, lighting and camera angle.</span>
+                <span>{aiPrompt.length}/800</span>
+              </div>
+
+              <div className="photos-ai-preview" aria-live="polite">
+                <span className="photos-ai-preview-label">STYLE PREVIEW</span>
+                <strong>{AI_PHOTO_STYLES.find((style) => style.value === aiStyle)?.label}</strong>
+                <p>{aiPrompt.trim()
+                  ? `Your image will use the ${AI_PHOTO_STYLES.find((style) => style.value === aiStyle)?.label.toLowerCase()} style: ${aiPrompt.trim()}`
+                  : "Your selected style and description will appear here before generation."}</p>
+              </div>
+
               <span className="photos-file-hint">
-                Free Gemini image-generation quota must be available.
+                Free community image generation. Availability and speed depend on the provider's free service limits.
               </span>
 
               <button
@@ -633,7 +667,7 @@ export default function Photos({ user }) {
                 disabled={saving || !aiPrompt.trim()}
               >
                 <Sparkles size={16} />
-                {saving ? "Generating..." : "Generate Image"}
+                {saving ? "Creating your photo..." : "Generate Photo"}
               </button>
             </form>
           </div>
