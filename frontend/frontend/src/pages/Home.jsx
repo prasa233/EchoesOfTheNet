@@ -947,6 +947,36 @@ const featuredSeries =
     return Number(entry?.progress_seconds || 0);
   };
 
+  const handleMoreInfo = async (movie) => {
+    if (!movie) return;
+
+    setSelectedMovie(movie);
+    setDetailLoading(Boolean(movie.id));
+    setNotice("");
+
+    if (!movie.id) {
+      setDetailLoading(false);
+      return;
+    }
+
+    try {
+      const details = await getMovieDetails(movie.id);
+      setSelectedMovie((current) =>
+        current && Number(current.id) === Number(movie.id)
+          ? { ...current, ...(details || {}) }
+          : current
+      );
+    } catch (error) {
+      console.error("Movie details loading error:", error);
+      setNotice(
+        error.response?.data?.detail ||
+          "Unable to load complete movie details."
+      );
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const handlePlay = (movie) => {
     if (!movie?.id) {
       setNotice("Movie ID not found.");
@@ -1454,7 +1484,6 @@ const featuredSeries =
   const closeDetails = () => {
     setSelectedMovie(null);
     setDetailLoading(false);
-    setRatingsData(null);
   };
   const youtubeVideoId = getYouTubeVideoId(playerMovie?.video_url);
 
