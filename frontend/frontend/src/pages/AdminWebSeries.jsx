@@ -243,9 +243,15 @@ function AdminWebSeries({ onBack, onManageEpisodes }) {
           </div>
         </div>
 
+        <label>Poster Image URL (Optional)</label>
+        <input
+          type="url"
+          value={form.poster_url}
+          onChange={(e) => setForm({ ...form, poster_url: e.target.value })}
+          placeholder="https://example.com/series-poster.jpg"
+        />
         <p className="series-form-hint">
-          Poster images are searched automatically from free Wikimedia Commons media.
-          If no reusable match is found, the series can still be created.
+          Paste an image URL to use your own poster. Leave blank for automatic free poster lookup and cinematic fallback.
         </p>
         <label>Official Website URL</label>
 <input
