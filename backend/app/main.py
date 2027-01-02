@@ -8,7 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.database import get_db
+from app.database import Base, engine, get_db
+from app.models import ContentFeedback
 from app.auth.routes import router as auth_router
 from app.movies.routes import router as movies_router
 
@@ -45,6 +46,8 @@ load_dotenv()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Create newly introduced tables safely without deleting existing data.
+    Base.metadata.create_all(bind=engine)
     start_movie_scheduler()
 
     try:
