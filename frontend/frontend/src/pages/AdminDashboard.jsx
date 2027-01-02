@@ -32,7 +32,6 @@ import {
 } from "../services/api";
 
 import "./AdminDashboard.css";
-import AdminFeedback from "../components/AdminFeedback";
 const MAX_VIDEO_SIZE = 500 * 1024 * 1024; // 500 MB
 const MAX_MOVIE_VIDEO_SIZE = 20 * 1024 * 1024 * 1024; // 20 GB
 
@@ -718,7 +717,6 @@ if (!validateFile(file, maxSize)) return;
               {!analyticsLoading && (analytics?.daily || []).length === 0 && <tr><td colSpan={5} style={{ padding: 14, textAlign: "center" }}>No tracked visits yet. Counts will appear after visitors use the updated app.</td></tr>}</tbody>
           </table></div>
 
-          <AdminFeedback token={localStorage.getItem("access_token") || localStorage.getItem("token")} />
 
           {/* ========================================
               PHASE 14 - ADD FULL-LENGTH MOVIE
