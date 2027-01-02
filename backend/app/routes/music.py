@@ -657,6 +657,231 @@ def delete_music(
     }
 
 
+# ========================================
+# YOUTUBE MUSIC SEARCH
+# ========================================
+
+YOUTUBE_API_URL = "https://www.googleapis.com/youtube/v3/search"
+
+# In-memory cache: reduces repeated API quota usage.
+YOUTUBE_SEARCH_CACHE = {}
+YOUTUBE_CACHE_TTL = 300
+YOUTUBE_CACHE_MAX_SIZE = 100
+
+YOUTUBE_LANGUAGES = {
+    "te": "Telugu",
+    "en": "English",
+    "hi": "Hindi",
+    "ta": "Tamil",
+    "ml": "Malayalam",
+    "kn": "Kannada",
+    "bn": "Bengali",
+    "mr": "Marathi",
+    "es": "Spanish",
+    "fr": "French",
+    "ko": "Korean",
+    "ja": "Japanese",
+    "ar": "Arabic",
+    "zh": "Chinese"
+}
+
+
+@router.get("/youtube/search")
+def search_youtube_music(
+    q: str,
+    limit: int = 10,
+    language_code: str | None = None
+):
+    q = q.strip()
+
+    if len(q) < 2:
+        raise HTTPException(
+            status_code=400,
+            detail="Search query must contain at least 2 characters"
+        )
+
+    if len(q) > 100:
+        raise HTTPException(
+            status_code=400,
+            detail="Search query cannot exceed 100 characters"
+        )
+
+    if not 1 <= limit <= 10:
+        raise HTTPException(
+            status_code=400,
+            detail="Limit must be between 1 and 10"
+        )
+
+    if language_code:
+        language_code = language_code.strip().lower()
+
+        if language_code not in YOUTUBE_LANGUAGES:
+            raise HTTPException(
+                status_code=400,
+                detail="Unsupported language code"
+            )
+
+    api_key = os.getenv("YOUTUBE_API_KEY")
+
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="YouTube API is not configured"
+        )
+
+    cache_key = (
+        q.lower(),
+        limit,
+        language_code or ""
+    )
+
+    now = time.time()
+    cached = YOUTUBE_SEARCH_CACHE.get(cache_key)
+
+    if cached and now - cached["time"] < YOUTUBE_CACHE_TTL:
+        return cached["data"]
+
+    params = {
+        "part": "snippet",
+        "q": q,
+        "type": "video",
+        "maxResults": limit,
+        "videoEmbeddable": "true",
+        "videoSyndicated": "true",
+        "regionCode": "IN",
+        "safeSearch": "moderate",
+        "order": "relevance",
+        "key": api_key
+    }
+
+    if language_code:
+        params["relevanceLanguage"] = language_code
+
+    try:
+        response = httpx.get(
+            YOUTUBE_API_URL,
+            params=params,
+            timeout=15
+        )
+
+        response.raise_for_status()
+        data = response.json()
+
+        results = []
+
+        for item in data.get("items", []):
+            video_id = item.get("id", {}).get("videoId")
+            snippet = item.get("snippet", {})
+
+            if not video_id:
+                continue
+
+            thumbnails = snippet.get("thumbnails", {})
+
+            thumbnail = (
+                thumbnails.get("high")
+                or thumbnails.get("medium")
+                or thumbnails.get("default")
+                or {}
+            )
+
+            results.append({
+                "provider": "youtube",
+                "video_id": video_id,
+                "title": snippet.get("title", ""),
+                "artist": snippet.get("channelTitle", ""),
+                "description": snippet.get("description", ""),
+                "thumbnail": thumbnail.get("url"),
+                "published_at": snippet.get("publishedAt"),
+                "external_url": (
+                    f"https://www.youtube.com/watch?v={video_id}"
+                ),
+                "embed_url": (
+                    f"https://www.youtube.com/embed/{video_id}"
+                )
+            })
+
+        result_data = {
+            "provider": "youtube",
+            "query": q,
+            "language_code": language_code,
+            "language_name": YOUTUBE_LANGUAGES.get(
+                language_code,
+                "All languages"
+            ),
+            "total": len(results),
+            "results": results
+        }
+
+        if len(YOUTUBE_SEARCH_CACHE) >= YOUTUBE_CACHE_MAX_SIZE:
+            oldest_key = next(iter(YOUTUBE_SEARCH_CACHE))
+            YOUTUBE_SEARCH_CACHE.pop(oldest_key, None)
+
+        YOUTUBE_SEARCH_CACHE[cache_key] = {
+            "time": now,
+            "data": result_data
+        }
+
+        return result_data
+
+  
+        
+    except httpx.HTTPStatusError as exc:
+        status_code = exc.response.status_code
+
+        try:
+            error_data = exc.response.json()
+            error_info = error_data.get("error", {})
+            errors = error_info.get("errors", [])
+
+            error_reason = (
+    errors[0].get("reason", "")
+    if errors else ""
+)
+            print("YOUTUBE ERROR DETAILS:", error_data)
+
+            
+
+        except (ValueError, IndexError, AttributeError):
+            error_reason = ""
+            error_message = "Invalid error response"
+
+        # Never print or expose the API key.
+        print(
+            "YOUTUBE API DIAGNOSTIC:",
+            {
+                "status": status_code,
+                "reason": error_reason,
+                "message": error_message
+            }
+        )
+
+        if error_reason in (
+            "quotaExceeded",
+            "dailyLimitExceeded"
+        ):
+            raise HTTPException(
+                status_code=429,
+                detail="YouTube API daily quota exceeded"
+            )
+
+        if error_reason in (
+            "keyInvalid",
+            "API_KEY_INVALID",
+            "ipRefererBlocked",
+            "accessNotConfigured"
+        ):
+            raise HTTPException(
+                status_code=503,
+                detail="YouTube API key or configuration error"
+            )
+
+        raise HTTPException(
+            status_code=502,
+            detail=f"YouTube API error: {error_reason or 'unknown'}"
+        )
+
+
 
 
 
