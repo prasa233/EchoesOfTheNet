@@ -648,10 +648,10 @@ export const addPhotoFromUrl = async (imageUrl, token) => {
   return response.data;
 };
 
-export const generateGeminiPhoto = async (prompt, token) => {
+export const generateGeminiPhoto = async (prompt, token, style = "photorealistic") => {
   const response = await api.post(
     "/photos/generate-ai",
-    { prompt },
+    { prompt, style },
     authConfig(token)
   );
 
