@@ -6,6 +6,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from app.database import SessionLocal
 from app.models import ContentSyncSettings
 from app.services.movie_sync import refresh_existing_movies
+from app.services.free_movie_import import import_free_movies
 
 
 scheduler = BackgroundScheduler(timezone="UTC")
@@ -45,7 +46,8 @@ def run_scheduled_movie_sync():
                 return
 
         # Refresh existing movies without committing separately.
-        result = refresh_existing_movies(db, commit=False)
+        metadata_result = refresh_existing_movies(db, commit=False)
+        import_result = import_free_movies(db)
 
         settings.last_synced_at = now
         settings.next_sync_at = now + timedelta(
@@ -54,7 +56,10 @@ def run_scheduled_movie_sync():
 
         db.commit()
 
-        print("Automatic movie sync completed:", result)
+        print(
+            "Automatic movie sync completed:",
+            {"metadata_sync": metadata_result, "free_movie_import": import_result},
+        )
 
     except Exception as exc:
         db.rollback()
