@@ -72,6 +72,13 @@ const [catalogLoading, setCatalogLoading] = useState(false);
 const [catalogError, setCatalogError] = useState("");
 const [selectedCatalogTrack, setSelectedCatalogTrack] = useState("");
 const [deletingId, setDeletingId] = useState(null);
+// YouTube Music
+const [youtubeQuery, setYoutubeQuery] = useState("");
+const [youtubeLanguage, setYoutubeLanguage] = useState("te");
+const [youtubeResults, setYoutubeResults] = useState([]);
+const [youtubeLoading, setYoutubeLoading] = useState(false);
+const [youtubeError, setYoutubeError] = useState("");
+const [playingYoutube, setPlayingYoutube] = useState(null);
 
 const getApiErrorMessage = (err, fallback) => {
   const detail = err?.response?.data?.detail;
@@ -216,6 +223,57 @@ const getApiErrorMessage = (err, fallback) => {
     );
   } finally {
     setCatalogLoading(false);
+  }
+};
+// Search YouTube Music through our FastAPI backend
+const searchYouTubeMusic = async (event) => {
+  event.preventDefault();
+
+  const query = youtubeQuery.trim();
+
+  if (query.length < 2) {
+    setYoutubeError("Enter at least 2 characters to search.");
+    return;
+  }
+
+  setYoutubeLoading(true);
+  setYoutubeError("");
+  setYoutubeResults([]);
+  setPlayingYoutube(null);
+
+  try {
+    const params = new URLSearchParams({
+      q: query,
+      limit: "10",
+    });
+
+    if (youtubeLanguage) {
+      params.set("language_code", youtubeLanguage);
+    }
+
+    const response = await fetch(
+      `${SERVER_URL}/api/music/youtube/search?${params.toString()}`
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data?.detail || "Unable to search YouTube Music."
+      );
+    }
+
+    setYoutubeResults(data?.results || []);
+
+    if (!data?.results?.length) {
+      setYoutubeError("No videos found. Try another search.");
+    }
+  } catch (err) {
+    setYoutubeError(
+      err.message || "Unable to connect to YouTube Music."
+    );
+  } finally {
+    setYoutubeLoading(false);
   }
 };
 
@@ -390,6 +448,119 @@ const handleDeleteMusic = async (track) => {
           Refresh
         </button>
       </div>
+      {/* YOUTUBE MUSIC */}
+<div className="youtube-music-panel">
+  <div className="music-panel-heading">
+    <div>
+      <span className="section-label">YOUTUBE DISCOVERY</span>
+      <h3>YouTube Music</h3>
+      <p>Discover songs and play them using the official YouTube player.</p>
+    </div>
+    <Music2 size={27} />
+  </div>
+
+  <form
+    className="catalog-search-form"
+    onSubmit={searchYouTubeMusic}
+  >
+    <input
+      type="search"
+      value={youtubeQuery}
+      onChange={(event) => setYoutubeQuery(event.target.value)}
+      placeholder="Search Telugu songs, movie songs, artists..."
+    />
+
+    <select
+      value={youtubeLanguage}
+      onChange={(event) => setYoutubeLanguage(event.target.value)}
+    >
+      {JAMENDO_LANGUAGES.map((language) => (
+        <option key={language.value} value={language.value}>
+          {language.label}
+        </option>
+      ))}
+    </select>
+
+    <button type="submit" disabled={youtubeLoading}>
+      <Search size={17} />
+      {youtubeLoading ? "Searching..." : "Search"}
+    </button>
+  </form>
+
+  {youtubeError && (
+    <p className="music-error">{youtubeError}</p>
+  )}
+
+  {playingYoutube && (
+    <div className="youtube-player">
+      <div className="youtube-player-heading">
+        <div>
+          <h4>Now Playing</h4>
+          <p>{playingYoutube.title}</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setPlayingYoutube(null)}
+        >
+          Close
+        </button>
+      </div>
+
+      <div className="youtube-video-frame">
+        <iframe
+          key={playingYoutube.video_id}
+          src={`${playingYoutube.embed_url}?autoplay=1&rel=0`}
+          title={playingYoutube.title}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+        />
+      </div>
+    </div>
+  )}
+
+  {youtubeResults.length > 0 && (
+    <div className="youtube-results">
+      {youtubeResults.map((track) => (
+        <article
+          className="youtube-track"
+          key={track.video_id}
+        >
+          <img
+            src={track.thumbnail}
+            alt={track.title}
+            loading="lazy"
+          />
+
+          <div className="youtube-track-info">
+            <h4>{track.title}</h4>
+            <p>{track.artist || "YouTube Creator"}</p>
+
+            <button
+              type="button"
+              onClick={() => setPlayingYoutube(track)}
+            >
+              <Play size={16} />
+              Play Song
+            </button>
+
+            <a
+              href={track.external_url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open on YouTube
+            </a>
+          </div>
+        </article>
+      ))}
+    </div>
+  )}
+
+  <p className="catalog-attribution">
+    Search and playback powered by YouTube.
+  </p>
+</div>
       {/* JAMENDO ONLINE CATALOGUE */}
 <div className="music-catalog-panel">
   <div className="music-panel-heading">

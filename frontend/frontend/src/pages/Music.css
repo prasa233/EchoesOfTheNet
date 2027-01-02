@@ -605,3 +605,135 @@
 }
 .music-page .music-delete-button {border-radius:10px;}
 .music-page button:focus-visible {outline:3px solid rgba(45,212,191,.55);outline-offset:3px;}
+/* =================================
+   YOUTUBE MUSIC
+================================= */
+
+.youtube-music-panel {
+  margin: 25px 0;
+  padding: 24px;
+  border: 1px solid rgba(255, 49, 88, 0.3);
+  border-radius: 18px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 49, 88, 0.10),
+    rgba(20, 20, 35, 0.96)
+  );
+}
+
+.youtube-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 18px;
+  margin-top: 22px;
+}
+
+.youtube-track {
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: 14px;
+  background: rgba(255,255,255,0.045);
+}
+
+.youtube-track img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.youtube-track-info {
+  padding: 14px;
+}
+
+.youtube-track-info h4 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.youtube-track-info p {
+  opacity: 0.75;
+  margin-bottom: 12px;
+}
+
+.youtube-track-info button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #ff3158;
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.youtube-track-info a {
+  display: inline-block;
+  margin: 10px 0 0 12px;
+  color: #ff718b;
+  font-size: 13px;
+}
+
+.youtube-player {
+  margin-top: 22px;
+  padding: 15px;
+  border-radius: 14px;
+  background: rgba(0,0,0,0.35);
+}
+
+.youtube-player-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.youtube-player-heading h4 {
+  margin: 0 0 5px;
+}
+
+.youtube-player-heading p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.youtube-player-heading button {
+  padding: 8px 13px;
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 7px;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+}
+
+.youtube-video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+.youtube-video-frame iframe {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 10px;
+}
+
+@media (max-width: 600px) {
+  .youtube-music-panel {
+    padding: 15px;
+  }
+
+  .youtube-results {
+    grid-template-columns: 1fr;
+  }
+
+  .youtube-player {
+    padding: 9px;
+  }
+}
