@@ -8,11 +8,9 @@ import {
 } from "react";
 
 import {
-  addReelComment,
   countReelView,
   createReel,
   deleteReel,
-  getReelComments,
   getReels,
   shareReel,
   toggleReelLike,
@@ -23,10 +21,8 @@ import {
 
 import {
   Heart,
-  MessageCircle,
   Share2,
   Eye,
-  Send,
   Volume2,
   VolumeX,
   Play,
@@ -42,7 +38,6 @@ import {
 } from "lucide-react";
 
 import "./Reels.css";
-import ContentFeedback from "../components/ContentFeedback";
 import { SERVER_URL } from "../config";
 
 /* -----------------------------------------
@@ -339,9 +334,6 @@ function Reels({
     useState("all");
 
   const [likedReels, setLikedReels] = useState({});
-  const [comments, setComments] = useState({});
-  const [commentInputs, setCommentInputs] = useState({});
-  const [activeComments, setActiveComments] = useState(null);
 
   const [muted, setMuted] = useState(true);
   const [busy, setBusy] = useState({});
@@ -602,84 +594,6 @@ function Reels({
     } finally {
       updateBusy(`like-${reel.id}`, false);
     }
-  };
-
-  /* -----------------------------------------
-     COMMENTS
-  ----------------------------------------- */
-
-  const openComments = async (reel) => {
-    setActiveComments(reel);
-
-    try {
-      const data = await getReelComments(reel.id);
-
-      setComments((previous) => ({
-        ...previous,
-        [reel.id]: Array.isArray(data) ? data : [],
-      }));
-    } catch (err) {
-      setError(
-        getErrorMessage(err, "Unable to load comments.")
-      );
-    }
-  };
-
-  const handleComment = async (reel) => {
-    const commentText = (
-      commentInputs[reel.id] || ""
-    ).trim();
-
-    if (!commentText) return;
-
-    if (!token) {
-      setError("Please log in to comment.");
-      return;
-    }
-
-    updateBusy(`comment-${reel.id}`, true);
-
-    try {
-      await addReelComment(
-        reel.id,
-        commentText,
-        token
-      );
-
-      setCommentInputs((previous) => ({
-        ...previous,
-        [reel.id]: "",
-      }));
-
-      const data = await getReelComments(reel.id);
-
-      setComments((previous) => ({
-        ...previous,
-        [reel.id]: Array.isArray(data) ? data : [],
-      }));
-
-      setReels((previous) =>
-        previous.map((item) =>
-          item.id === reel.id
-            ? {
-                ...item,
-                comments_count:
-                  Number(item.comments_count || 0) + 1,
-              }
-            : item
-        )
-      );
-    } catch (err) {
-      setError(
-        getErrorMessage(err, "Unable to add comment.")
-      );
-    } finally {
-      updateBusy(`comment-${reel.id}`, false);
-    }
-  };
-
-  const closeComments = () => {
-    setActiveComments(null);
   };
 
   /* -----------------------------------------
@@ -1399,18 +1313,6 @@ function Reels({
 
                     <button
                       type="button"
-                      onClick={() => openComments(reel)}
-                      aria-label="View comments"
-                    >
-                      <MessageCircle />
-
-                      <span>
-                        {Number(reel.comments_count || 0)}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
                       onClick={() => handleShare(reel)}
                       aria-label="Share reel"
                     >
@@ -1435,120 +1337,6 @@ function Reels({
               </article>
             );
           })}
-        </div>
-      )}
-
-      {/* -------------------------------------
-          COMMENTS MODAL
-      ------------------------------------- */}
-
-      {activeComments && (
-        <div
-          className="reel-modal-backdrop"
-          onClick={closeComments}
-        >
-          <section
-            className="reel-comments-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="reel-comments-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <header>
-              <div>
-                <span className="reels-eyebrow">
-                  COMMUNITY
-                </span>
-
-                <h2 id="reel-comments-title">
-                  Comments
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                aria-label="Close comments"
-                onClick={closeComments}
-              >
-                <X />
-              </button>
-            </header>
-
-            <ContentFeedback contentType="reel" contentId={activeComments.id} token={token} />
-            <div className="reel-comments-list">
-              {(comments[activeComments.id] || [])
-                .length === 0 ? (
-                <p className="reel-no-comments">
-                  No comments yet. Be the first!
-                </p>
-              ) : (
-                comments[activeComments.id].map(
-                  (comment) => (
-                    <div
-                      className="reel-comment"
-                      key={comment.id}
-                    >
-                      <strong>
-                        @{comment.username || "user"}
-                      </strong>
-
-                      <p>{comment.comment_text}</p>
-                    </div>
-                  )
-                )
-              )}
-            </div>
-
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                handleComment(activeComments);
-              }}
-              className="reel-comment-form"
-            >
-              <input
-                type="text"
-                maxLength={1000}
-                placeholder={
-                  token
-                    ? "Write a comment..."
-                    : "Log in to comment"
-                }
-                value={
-                  commentInputs[activeComments.id] || ""
-                }
-                onChange={(event) =>
-                  setCommentInputs((previous) => ({
-                    ...previous,
-                    [activeComments.id]:
-                      event.target.value,
-                  }))
-                }
-                disabled={
-                  !token ||
-                  !!busy[
-                    `comment-${activeComments.id}`
-                  ]
-                }
-              />
-
-              <button
-                type="submit"
-                disabled={
-                  !token ||
-                  !String(
-                    commentInputs[activeComments.id] || ""
-                  ).trim() ||
-                  !!busy[
-                    `comment-${activeComments.id}`
-                  ]
-                }
-                aria-label="Send comment"
-              >
-                <Send size={18} />
-              </button>
-            </form>
-          </section>
         </div>
       )}
 
