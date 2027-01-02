@@ -22,6 +22,7 @@ import {
 
 import { SERVER_URL } from "../config";
 import "./Music.css";
+import ContentFeedback from "../components/ContentFeedback";
 
 const CATEGORIES = [
   { value: "", label: "All Categories" },
@@ -664,6 +665,7 @@ const handleDeleteMusic = async (track) => {
 
                   Your browser does not support audio playback.
                 </audio>
+                <ContentFeedback contentType="music" contentId={track.id} token={token} />
                 <button
   type="button"
   className="music-delete-button"
