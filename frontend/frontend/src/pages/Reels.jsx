@@ -42,6 +42,7 @@ import {
 } from "lucide-react";
 
 import "./Reels.css";
+import ContentFeedback from "../components/ContentFeedback";
 import { SERVER_URL } from "../config";
 
 /* -----------------------------------------
@@ -1473,6 +1474,7 @@ function Reels({
               </button>
             </header>
 
+            <ContentFeedback contentType="reel" contentId={activeComments.id} token={token} />
             <div className="reel-comments-list">
               {(comments[activeComments.id] || [])
                 .length === 0 ? (
