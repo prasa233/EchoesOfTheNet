@@ -960,3 +960,37 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Admin-only user account deletion */
+.admin-dashboard .admin-delete-user-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 11px;
+  color: #fff;
+  background: #9f2340;
+  border: 1px solid #d13c5c;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.admin-dashboard .admin-delete-user-btn:hover:not(:disabled) {
+  background: #c52d50;
+}
+.admin-dashboard .admin-delete-user-btn:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+.admin-dashboard .admin-protected-label {
+  color: #9da4b8;
+  font-size: 12px;
+  font-weight: 700;
+}
+.admin-dashboard .admin-platform-users-table {
+  min-width: 820px;
+}
