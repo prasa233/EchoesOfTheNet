@@ -52,6 +52,7 @@ class PhotoURLRequest(BaseModel):
 
 class GeminiPhotoRequest(BaseModel):
     prompt: str
+    style: str = "photorealistic"
 
 
 # ========================================
@@ -495,9 +496,28 @@ def generate_pollinations_photo(
             detail="Prompt cannot exceed 1000 characters."
         )
 
-    # Pollinations Classic is keyless, but limits anonymous generation
-    # to one image every 45 seconds per source IP.
-    encoded_prompt = quote(prompt, safe="")
+    # Free, keyless generation with server-validated photo styles.
+    style_prompts = {
+        "photorealistic": "photorealistic professional photography, realistic natural textures, accurate anatomy, crisp focus, balanced exposure, natural color grading",
+        "cinematic": "cinematic movie still, dramatic composition, atmospheric depth, professional film lighting, rich natural color grading, high detail",
+        "anime": "high-quality anime illustration, expressive clean linework, detailed background, coherent character design, vibrant color",
+        "3d": "premium 3D render, physically based materials, realistic global illumination, refined textures, clean geometry, professional studio quality",
+        "watercolor": "traditional watercolor painting, delicate pigment washes, visible paper texture, beautiful color blending, refined artistic composition",
+        "fantasy": "high-detail fantasy concept art, imaginative environment, atmospheric lighting, intricate worldbuilding details, polished digital painting",
+        "portrait": "professional portrait photography, flattering softbox lighting, natural skin texture, sharp eyes, realistic facial proportions, 85mm lens look",
+        "nature": "professional nature and wildlife photography, realistic environment, natural lighting, fine environmental detail, telephoto photography quality",
+    }
+
+    style = (payload.style or "photorealistic").strip().lower()
+    if style not in style_prompts:
+        raise HTTPException(status_code=400, detail="Please choose one of the available photo styles.")
+
+    enhanced_prompt = (
+        f"{prompt}. Style: {style_prompts[style]}. "
+        "Create one coherent image with a clear main subject, intentional composition, fine details, and clean edges. "
+        "Avoid blurry output, distorted anatomy, extra fingers or limbs, duplicated subjects, random letters, captions, logos, and watermarks."
+    )
+    encoded_prompt = quote(enhanced_prompt, safe="")
     api_url = (
         f"https://image.pollinations.ai/prompt/{encoded_prompt}"
         "?width=768&height=768"
