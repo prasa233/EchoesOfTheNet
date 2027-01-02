@@ -30,6 +30,7 @@ import {
 
 import { SERVER_URL } from "../config";
 import "./Photos.css";
+import ContentFeedback from "../components/ContentFeedback";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
@@ -723,6 +724,7 @@ export default function Photos({ user }) {
                     </span>
                   </div>
 
+                  <ContentFeedback contentType="photo" contentId={photo.id} token={token} />
                   <div className="photos-card-actions">
                     {canManagePhoto(photo) && (
                       <>
