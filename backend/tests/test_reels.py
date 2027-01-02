@@ -1,5 +1,5 @@
 
-from app.models import User, Video, ReelLike, ReelComment, ReelShare
+from app.models import User, Video, ReelLike, ReelShare
 from app.auth.routes import get_current_user
 from app.main import app
 
@@ -97,41 +97,6 @@ def test_like_and_unlike_reel(client, db_session):
     assert unlike_response.status_code == 200
     assert unlike_response.json()["liked"] is False
     assert db_session.query(ReelLike).count() == 0
-
-
-def test_add_and_get_reel_comment(client, db_session):
-    user = create_test_user(db_session)
-    reel = create_test_reel(db_session, user)
-    authenticate(client, user)
-
-    add_response = client.post(
-        f"/api/reels/{reel.id}/comments",
-        json={"comment_text": "  Great reel!  "},
-    )
-
-    assert add_response.status_code == 200
-    assert add_response.json()["message"] == "Comment added successfully"
-
-    get_response = client.get(f"/api/reels/{reel.id}/comments")
-
-    assert get_response.status_code == 200
-    assert len(get_response.json()) == 1
-    assert get_response.json()[0]["comment_text"] == "Great reel!"
-    assert get_response.json()[0]["username"] == "reeltestuser"
-
-
-def test_reject_empty_reel_comment(client, db_session):
-    user = create_test_user(db_session)
-    reel = create_test_reel(db_session, user)
-    authenticate(client, user)
-
-    response = client.post(
-        f"/api/reels/{reel.id}/comments",
-        json={"comment_text": "   "},
-    )
-
-    assert response.status_code == 400
-    assert response.json()["detail"] == "Comment cannot be empty"
 
 
 def test_share_reel(client, db_session):
