@@ -51,6 +51,8 @@ def create_feedback(data: FeedbackCreate, db: Session = Depends(get_db), user=De
     kind = data.kind.strip().lower()
     if kind not in {"review", "comment"}:
         raise HTTPException(400, "kind must be review or comment")
+    if kind == "review" and data.rating is None:
+        raise HTTPException(400, "A 1–5 star rating is required for reviews")
     if kind == "comment" and data.rating is not None:
         raise HTTPException(400, "Ratings are only allowed on reviews")
     validate_target(db, content_type, data.content_id)
@@ -66,7 +68,9 @@ def update_feedback(feedback_id: int, data: FeedbackUpdate, db: Session = Depend
     if row.user_id != user.id and not admin: raise HTTPException(403, "You can edit only your own feedback")
     if data.is_hidden is not None and not admin: raise HTTPException(403, "Only admins can hide feedback")
     row.body = data.body.strip()
-    if row.kind == "review": row.rating = data.rating
+    if row.kind == "review":
+        if data.rating is None: raise HTTPException(400, "A 1–5 star rating is required for reviews")
+        row.rating = data.rating
     if admin and data.is_hidden is not None: row.is_hidden = data.is_hidden
     row.updated_at = datetime.utcnow()
     db.commit(); db.refresh(row)
