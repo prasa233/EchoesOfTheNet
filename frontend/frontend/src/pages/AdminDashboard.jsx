@@ -85,7 +85,6 @@ const [movieFilters, setMovieFilters] = useState({
 const [newMovie, setNewMovie] = useState({
   title: "",
   description: "",
-  poster_url: "",
   video_url: "",
   release_year: "",
   language_id: "",
@@ -302,7 +301,6 @@ if (movieFile && !validateFile(movieFile, MAX_MOVIE_VIDEO_SIZE)) {
     setNewMovie({
       title: "",
       description: "",
-      poster_url: "",
       video_url: "",
       release_year: "",
       language_id: "",
