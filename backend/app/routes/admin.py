@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import get_db
+from app.database import Base, get_db
 from app.models import (
     User,
     Movie,
@@ -338,3 +338,43 @@ def admin_users_overview(
             for user in users
         ],
     }
+
+
+@router.delete("/users/{user_id}")
+def delete_admin_managed_user(
+    user_id: int,
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db)
+):
+    """Permanently delete a regular user and rows directly owned by that user."""
+    target = db.query(User).filter(User.id == user_id).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="User account not found.")
+
+    if target.id == admin.id:
+        raise HTTPException(status_code=400, detail="You cannot delete your own admin account.")
+
+    if target.role == "admin":
+        raise HTTPException(status_code=403, detail="Admin accounts cannot be deleted from this screen.")
+
+    username = target.username
+    try:
+        # Remove rows in tables with a direct foreign key to users.id, then the account.
+        # Reverse dependency order ensures child records are removed before parent records.
+        for table in reversed(Base.metadata.sorted_tables):
+            if table.name == User.__tablename__:
+                continue
+            user_fk_columns = [
+                column for column in table.columns
+                if any(fk.target_fullname == "users.id" for fk in column.foreign_keys)
+            ]
+            for column in user_fk_columns:
+                db.execute(table.delete().where(column == user_id))
+
+        db.delete(target)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Unable to delete this user account. No changes were saved.")
+
+    return {"message": f"User '{username}' and their account details were deleted successfully."}
