@@ -25,6 +25,11 @@ export const getAdminUsersOverview = async (token) => {
   return response.data;
 };
 
+export const deleteAdminUser = async (userId, token) => {
+  const response = await api.delete(`/admin/users/${userId}`, authConfig(token));
+  return response.data;
+};
+
 export const getWebsiteVisitors = async (days, token) => {
   const response = await api.get("/admin/analytics/visitors", {
     params: { days },
