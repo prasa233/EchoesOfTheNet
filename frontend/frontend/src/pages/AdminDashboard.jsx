@@ -449,8 +449,10 @@ const handleDeleteMovie = async (event) => {
     try {
       const result = await runMovieSync(token);
 
+      const imported = result.result?.free_movie_import?.imported ?? 0;
       setSyncMessage(
-        result.message || "Movie sync completed successfully."
+        result.message ||
+        `Movie sync completed. ${imported} free public-domain movies published.`
       );
 
       await loadSyncSettings();
@@ -925,10 +927,11 @@ if (!validateFile(file, maxSize)) return;
           <div className="movie-sync-card">
             <div className="movie-sync-header">
               <div>
-                <h3>Movie Metadata Synchronization</h3>
+                <h3>Free Movie Library Automation</h3>
                 <p>
-                  Automatically refresh existing movie information
-                  from the movie data provider.
+                  Discover verified CC0 and Public Domain films from Internet Archive,
+                  add their posters and authorised playback links, and publish them automatically.
+                  Existing OMDb-linked movie metadata refresh remains available too.
                 </p>
               </div>
 
@@ -962,8 +965,8 @@ if (!validateFile(file, maxSize)) return;
             <div className="sync-controls">
               <div className="sync-setting-row">
                 <div>
-                  <h4>Automatic Sync</h4>
-                  <p>Enable or disable scheduled movie updates.</p>
+                  <h4>Automatic Free Movie Publishing</h4>
+                  <p>When enabled, new verified free films are imported and published on schedule.</p>
                 </div>
 
                 <label className="sync-toggle">
@@ -979,8 +982,8 @@ if (!validateFile(file, maxSize)) return;
 
               <div className="sync-setting-row">
                 <div>
-                  <h4>Sync Interval</h4>
-                  <p>Choose how often movie metadata is refreshed.</p>
+                  <h4>Import Interval</h4>
+                  <p>Choose how often the app checks for additional eligible films.</p>
                 </div>
 
                 <select
@@ -1035,7 +1038,7 @@ if (!validateFile(file, maxSize)) return;
                 disabled={syncRunning || syncLoading}
               >
                 <Play size={17} />
-                {syncRunning ? "Syncing..." : "Sync Now"}
+                {syncRunning ? "Importing..." : "Import Free Movies Now"}
               </button>
             </div>
           </div>
