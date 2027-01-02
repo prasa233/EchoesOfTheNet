@@ -139,7 +139,9 @@ def find_free_poster(title: str, media_type: str = "movie", year: int | None = N
         info = (page.get("imageinfo") or [{}])[0]
         metadata = info.get("extmetadata") or {}
         license_name = metadata.get("LicenseShortName", {}).get("value", "")
-        if not license_name:
+        normalized_license = license_name.strip().lower()
+        # Use only public-domain / CC0 media so no attribution workflow is needed.
+        if "public domain" not in normalized_license and "cc0" not in normalized_license:
             continue
         file_name = page.get("title", "").lower()
         if not any(word in file_name for word in title_words):
