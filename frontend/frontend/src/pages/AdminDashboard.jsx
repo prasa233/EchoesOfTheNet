@@ -836,20 +836,10 @@ if (!validateFile(file, maxSize)) return;
                   </select>
                 </div>
 
-                <div className="movie-create-field full-width">
-                  <label>Poster Image URL</label>
-                  <input
-                    type="url"
-                    placeholder="https://example.com/poster.jpg"
-                    value={newMovie.poster_url}
-                    onChange={(e) =>
-                      setNewMovie({
-                        ...newMovie,
-                        poster_url: e.target.value
-                      })
-                    }
-                  />
-                </div>
+                <p className="movie-create-hint full-width">
+                  Poster images are searched automatically from free Wikimedia Commons media.
+                  If no reusable match is found, the movie can still be created.
+                </p>
 
                 <div className="movie-create-field full-width">
                   <label>Full Movie Video URL</label>
