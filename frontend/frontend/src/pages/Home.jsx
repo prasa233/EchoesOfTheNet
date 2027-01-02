@@ -27,10 +27,6 @@ import {
   searchMovies,
   getMovieFilters,
   filterMovies,
-  submitMovieRating,
-  submitMovieReview,
-  getMovieRatings,
-  getMovieReviews,
   addToWatchlist,
   getMyWatchlist,
   removeFromWatchlist,
@@ -53,7 +49,6 @@ import {
 
 import "./Home.css";
 import Notifications from "./Notifications";
-import ContentFeedback from "../components/ContentFeedback";
 import ShortVideos from "./ShortVideos"; 
 import AdminDashboard from "./AdminDashboard";
 import Photos from "./Photos";
@@ -210,13 +205,6 @@ function MovieCard({
 
         <div className="movie-meta">
           <span>{movie.year || movie.release_year || "New Release"}</span>
-
-          {movie.average_rating > 0 && (
-            <span className="rating">
-              <Star size={13} fill="currentColor" />
-              {Number(movie.average_rating).toFixed(1)}
-            </span>
-          )}
         </div>
 
         <p>{movie.genre || "EON Original"}</p>
@@ -310,14 +298,6 @@ const [episodeSubtitleLoading, setEpisodeSubtitleLoading] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState("");
   // Phase 9 - Global Language
 const [globalLanguage, setGlobalLanguage] = useState("");
-
-  // Ratings and reviews
-  const [selectedRating, setSelectedRating] = useState(5);
-  const [reviewText, setReviewText] = useState("");
-  const [ratingsData, setRatingsData] = useState(null);
-  const [reviewsData, setReviewsData] = useState([]);
-  const [ratingSubmitting, setRatingSubmitting] = useState(false);
-  const [reviewSubmitting, setReviewSubmitting] = useState(false);
 
   // Navigation and My List
   const [activePage, setActivePage] = useState("Home");
@@ -956,131 +936,6 @@ const featuredSeries =
 
 
 
-
-  // ==================================================
-  // RATINGS AND REVIEWS
-  // ==================================================
-
-  const loadMovieFeedback = async (movieId) => {
-    try {
-      const [ratings, reviews] = await Promise.all([
-        getMovieRatings(movieId),
-        getMovieReviews(movieId)
-      ]);
-
-      setRatingsData(ratings);
-      setReviewsData(Array.isArray(reviews?.reviews) ? reviews.reviews : []);
-    } catch (error) {
-      console.error("Feedback loading error:", error);
-      setRatingsData(null);
-      setReviewsData([]);
-    }
-  };
-
-  const handleMoreInfo = async (movie) => {
-    if (!movie || typeof movie !== "object") {
-      setNotice("Invalid movie information.");
-      return;
-    }
-
-    setSelectedMovie(movie);
-    setNotice("");
-    setRatingsData(null);
-    setReviewsData([]);
-    setSelectedRating(5);
-    setReviewText("");
-
-    if (!movie.id) return;
-
-    setDetailLoading(true);
-
-    try {
-      const response = await getMovieDetails(movie.id);
-      const details = response || {};
-
-      setSelectedMovie((current) => {
-        if (!current || current.id !== movie.id) return current;
-
-        return {
-          ...current,
-          ...details,
-          year: details.release_year ?? current.year ?? "N/A",
-          contentType: "ORIGINAL MOVIE"
-        };
-      });
-
-      await loadMovieFeedback(movie.id);
-    } catch (error) {
-      console.error("Movie details error:", error);
-      setNotice(
-        error.response?.data?.detail ||
-          "Unable to load movie details."
-      );
-    } finally {
-      setDetailLoading(false);
-    }
-  };
-
-  const handleSubmitRating = async () => {
-    const token = getAuthToken();
-
-    if (!token || !selectedMovie?.id) {
-      setNotice("Please login again.");
-      return;
-    }
-
-    setRatingSubmitting(true);
-
-    try {
-      await submitMovieRating(
-        selectedMovie.id,
-        selectedRating,
-        token
-      );
-
-      setNotice("Rating submitted successfully!");
-      await loadMovieFeedback(selectedMovie.id);
-      await loadRecommendations();
-    } catch (error) {
-      console.error("Rating submission error:", error);
-      setNotice(error.response?.data?.detail || "Unable to submit rating.");
-    } finally {
-      setRatingSubmitting(false);
-    }
-  };
-
-  const handleSubmitReview = async () => {
-    const token = getAuthToken();
-
-    if (!token || !selectedMovie?.id) {
-      setNotice("Please login again.");
-      return;
-    }
-
-    if (reviewText.trim().length < 3) {
-      setNotice("Review must contain at least 3 characters.");
-      return;
-    }
-
-    setReviewSubmitting(true);
-
-    try {
-      await submitMovieReview(
-        selectedMovie.id,
-        reviewText.trim(),
-        token
-      );
-
-      setReviewText("");
-      setNotice("Review submitted successfully!");
-      await loadMovieFeedback(selectedMovie.id);
-    } catch (error) {
-      console.error("Review submission error:", error);
-      setNotice(error.response?.data?.detail || "Unable to submit review.");
-    } finally {
-      setReviewSubmitting(false);
-    }
-  };
 
   // ==================================================
   // MOVIE VIDEO PLAYER AND RESUME PLAYBACK
@@ -2021,13 +1876,6 @@ const featuredSeries =
                       <div className="recommendation-reason">
                         <Sparkles size={13} />
                         <span>{movie.recommendation_reason}</span>
-
-                        {movie.average_rating > 0 && (
-                          <span>
-                            <Star size={12} fill="currentColor" />
-                            {movie.average_rating.toFixed(1)}
-                          </span>
-                        )}
                       </div>
                     </div>
                   ))}
@@ -2667,101 +2515,7 @@ src={
               </>
             )}
 
-            {selectedMovie.id && (
-              <div className="movie-feedback">
-                <h3>Movie Ratings & Reviews</h3>
 
-                <div className="rating-summary">
-                  <Star size={20} fill="currentColor" />
-
-                  <strong>
-                    {ratingsData?.average_rating != null
-                      ? Number(ratingsData.average_rating).toFixed(1)
-                      : "0.0"}
-                  </strong>
-
-                  <span>
-                    ({ratingsData?.total_ratings || 0} ratings)
-                  </span>
-                </div>
-
-                <h4>Rate this Movie</h4>
-
-                <div className="star-selector">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      type="button"
-                      key={star}
-                      onClick={() => setSelectedRating(star)}
-                      aria-label={`Rate ${star} stars`}
-                      style={{
-                        color:
-                          star <= selectedRating ? "#f5b50a" : "#777",
-                        background: "transparent",
-                        border: "none",
-                        cursor: "pointer"
-                      }}
-                    >
-                      <Star
-                        size={28}
-                        fill={
-                          star <= selectedRating
-                            ? "currentColor"
-                            : "none"
-                        }
-                      />
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  className="play-button"
-                  onClick={handleSubmitRating}
-                  disabled={ratingSubmitting}
-                >
-                  {ratingSubmitting ? "Submitting..." : "Submit Rating"}
-                </button>
-
-                <h4>Write a Review</h4>
-
-                <textarea
-                  value={reviewText}
-                  onChange={(event) => setReviewText(event.target.value)}
-                  placeholder="Share your thoughts about this movie..."
-                  maxLength={2000}
-                  rows={4}
-                />
-
-                <button
-                  className="play-button"
-                  onClick={handleSubmitReview}
-                  disabled={reviewSubmitting}
-                >
-                  {reviewSubmitting ? "Submitting..." : "Submit Review"}
-                </button>
-
-                <h4>Customer Reviews</h4>
-
-                {reviewsData.length === 0 ? (
-                  <p>No reviews yet. Be the first to review!</p>
-                ) : (
-                  reviewsData.map((review) => (
-                    <div className="movie-review" key={review.id}>
-                      <strong>User #{review.user_id}</strong>
-                      <p>{review.review_text}</p>
-
-                      {review.created_at && (
-                        <small>
-                          {new Date(review.created_at).toLocaleDateString()}
-                        </small>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-
-            {selectedMovie.id && <ContentFeedback contentType="movie" contentId={selectedMovie.id} token={localStorage.getItem("access_token") || localStorage.getItem("token")} />}
 
             {notice && <p className="error-message">{notice}</p>}
 
