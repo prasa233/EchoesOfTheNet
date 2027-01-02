@@ -519,3 +519,21 @@ class MusicCatalog(Base):
         DateTime(timezone=True),
         server_default=func.now()
     )
+
+
+# ========================================
+# SHARED CONTENT REVIEWS AND COMMENTS
+# ========================================
+class ContentFeedback(Base):
+    __tablename__ = "content_feedback"
+
+    id = Column(Integer, primary_key=True, index=True)
+    content_type = Column(String(20), nullable=False, index=True)
+    content_id = Column(Integer, nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    kind = Column(String(10), nullable=False, default="comment")
+    rating = Column(Integer)
+    body = Column(Text, nullable=False)
+    is_hidden = Column(Boolean, nullable=False, default=False, server_default="false")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
