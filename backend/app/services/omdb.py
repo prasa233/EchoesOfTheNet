@@ -92,3 +92,59 @@ def get_movie_by_imdb_id(imdb_id: str):
         "imdb_rating": data.get("imdbRating"),
         "runtime": data.get("Runtime"),
     }
+
+# Free poster lookup using Wikimedia Commons (no API key or paid subscription).
+def find_free_poster(title: str, media_type: str = "movie", year: int | None = None):
+    """Return a reusable Wikimedia Commons thumbnail URL, or None."""
+    title = (title or "").strip()
+    if not title:
+        return None
+
+    import re
+
+    label = "film poster" if media_type == "movie" else "television series poster"
+    search_terms = f'"{title}" {label}'
+    if year:
+        search_terms += f" {year}"
+
+    params = {
+        "action": "query",
+        "generator": "search",
+        "gsrsearch": search_terms,
+        "gsrnamespace": 6,
+        "gsrlimit": 8,
+        "prop": "imageinfo",
+        "iiprop": "url|extmetadata",
+        "iiurlwidth": 500,
+        "format": "json",
+    }
+    headers = {"User-Agent": "EchoesOfTheNet/1.0 (poster lookup)"}
+    try:
+        response = requests.get(
+            "https://commons.wikimedia.org/w/api.php",
+            params=params,
+            headers=headers,
+            timeout=5,
+        )
+        response.raise_for_status()
+        pages = response.json().get("query", {}).get("pages", {})
+    except (requests.RequestException, ValueError, TypeError):
+        return None
+
+    title_words = {
+        word.lower() for word in re.findall(r"[a-zA-Z0-9]+", title)
+        if len(word) > 2
+    }
+    for page in pages.values():
+        info = (page.get("imageinfo") or [{}])[0]
+        metadata = info.get("extmetadata") or {}
+        license_name = metadata.get("LicenseShortName", {}).get("value", "")
+        if not license_name:
+            continue
+        file_name = page.get("title", "").lower()
+        if not any(word in file_name for word in title_words):
+            continue
+        image_url = info.get("thumburl") or info.get("url")
+        if image_url and image_url.startswith("https://upload.wikimedia.org/"):
+            return image_url
+    return None
